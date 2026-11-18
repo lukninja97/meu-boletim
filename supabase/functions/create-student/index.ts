@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
+import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -44,18 +44,19 @@ Deno.serve(async (req) => {
       )
     }
 
-    // Verify the requesting user is a professor
+    // Verify the requesting user is a professor or coordinator
     const { data: roleData } = await supabaseAdmin
       .from('user_roles')
       .select('role')
       .eq('user_id', user.id)
-      .eq('role', 'professor')
-      .single()
+      .in('role', ['professor', 'coordenador'])
+      .limit(1)
+      .maybeSingle()
 
     if (!roleData) {
-      console.error('User is not a professor')
+      console.error('User is neither a professor nor a coordinator')
       return new Response(
-        JSON.stringify({ error: 'Forbidden: Only professors can create students' }),
+        JSON.stringify({ error: 'Forbidden: Only professors or coordinators can create students' }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403 }
       )
     }
@@ -79,7 +80,10 @@ Deno.serve(async (req) => {
       email_confirm: true,
       user_metadata: {
         full_name
-      }
+      },
+      // Mesmo comportamento de manage-staff: a senha provisória precisa ser
+      // trocada no primeiro acesso (homeForUser manda para /primeiro-acesso).
+      app_metadata: { must_change_password: true }
     })
 
     if (authError) {

@@ -16,6 +16,9 @@ const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [forgot, setForgot] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
+  const [sendingReset, setSendingReset] = useState(false);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
@@ -49,8 +52,8 @@ const Auth = () => {
       setEmail("");
       setPassword("");
       setName("");
-    } catch (error: any) {
-      toast.error(error.message || "Erro ao criar conta");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao criar conta");
     } finally {
       setLoading(false);
     }
@@ -71,11 +74,26 @@ const Auth = () => {
       navigate(await homeForUser(data.user.id));
 
       toast.success("Login realizado com sucesso!");
-    } catch (error: any) {
-      toast.error(error.message || "Erro ao fazer login");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao fazer login");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleForgot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSendingReset(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    setSendingReset(false);
+    if (error) {
+      toast.error(error.message || "Erro ao enviar o link");
+      return;
+    }
+    toast.success("Enviamos um link de redefinição para o seu e-mail.");
+    setForgot(false);
   };
 
   return (
@@ -103,6 +121,30 @@ const Auth = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {forgot ? (
+              <form onSubmit={handleForgot} className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Enviaremos um link para você definir uma nova senha.
+                </p>
+                <div className="space-y-2">
+                  <Label htmlFor="reset-email">E-mail</Label>
+                  <Input
+                    id="reset-email"
+                    type="email"
+                    placeholder="seu@email.com"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={sendingReset}>
+                  {sendingReset ? "Enviando..." : "Enviar link"}
+                </Button>
+                <Button type="button" variant="ghost" className="w-full" onClick={() => setForgot(false)}>
+                  Voltar para o login
+                </Button>
+              </form>
+            ) : (
             <Tabs defaultValue="login" className="w-full">
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="login">Entrar</TabsTrigger>
@@ -140,6 +182,16 @@ const Auth = () => {
                   >
                     {loading ? "Entrando..." : "Entrar"}
                   </Button>
+                  <button
+                    type="button"
+                    className="w-full text-center text-sm text-muted-foreground hover:underline"
+                    onClick={() => {
+                      setForgot(true);
+                      setResetEmail(email);
+                    }}
+                  >
+                    Esqueci minha senha
+                  </button>
                 </form>
               </TabsContent>
 
@@ -189,6 +241,7 @@ const Auth = () => {
                 </form>
               </TabsContent>
             </Tabs>
+            )}
           </CardContent>
         </Card>
       </div>

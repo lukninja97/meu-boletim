@@ -1,66 +1,390 @@
-# meu-boletim
+# Meu Boletim
 
-### **[Persona]**
-Aja como um engenheiro de software sênior e arquiteto de soluções, especialista em desenvolvimento de aplicações web educacionais.
+Boletim escolar online para uma instituição de ensino. O sistema tem três perfis de acesso — **coordenador**, **professor** e **aluno** — e cobre o ciclo acadêmico: cursos e grades, turmas, matrículas, horários, notas, frequência e o fechamento de semestre.
 
-### **[Contexto]**
-O objetivo é criar uma aplicação web que funcione como um boletim online para uma instituição de ensino. A plataforma precisa atender a dois perfis principais de usuários com diferentes permissões e funcionalidades:
-1.  **Professores:** Devem ser capazes de cadastrar e gerenciar turmas, alunos e matérias. A principal função deles é lançar as notas e o progresso dos alunos.
-2.  **Alunos:** Devem ter um portal de acesso para visualizar suas próprias notas, o andamento em cada matéria e o histórico do curso.
+A "estrela-guia" do produto (`.lovable/north-star/north-star.md`) é: **o aluno sabe exatamente como está em cada matéria do seu curso**.
 
-### **[Tarefa]**
-Sua tarefa é detalhar um plano de projeto abrangente para a criação desta aplicação.
+---
 
-### **[Formato]**
-Apresente a resposta dividida nas seguintes seções:
-1.  **Funcionalidades Detalhadas:** Crie uma lista (bullet points) das funcionalidades para o perfil de "Professor" e outra para o perfil de "Aluno".
-2.  **Sugestão de Tecnologias (Tech Stack):** Recomende tecnologias para o Frontend, Backend e Banco de Dados.
-3.  **Estrutura do Banco de Dados:** Descreva as principais tabelas necessárias (ex: `Usuarios`, `Turmas`, `Alunos`, `Materias`, `Notas`) e como elas se relacionariam.
-4.  **Próximos Passos:** Liste as etapas recomendadas para iniciar o desenvolvimento do projeto.
+## Stack
 
-### **[Restrições]**
-* Foque em tecnologias modernas, escaláveis e de código aberto.
-* A interface do usuário (UI) deve ser descrita como simples e intuitiva para ambos os perfis.
-* A segurança dos dados é crucial; mencione a necessidade de autenticação e controle de acesso.### **[Persona]**
-Aja como um engenheiro de software sênior e arquiteto de soluções, especialista em desenvolvimento de aplicações web educacionais.
+| Camada | Tecnologia |
+| --- | --- |
+| Frontend | React 18 + TypeScript, Vite 5, React Router 6 |
+| UI | Tailwind CSS 3, shadcn/ui (Radix UI), lucide-react, sonner |
+| Estado/dados | Hooks + `supabase-js` (React Query está instalado, mas ainda não é usado nas páginas) |
+| Backend | Supabase (Postgres, Auth, Row Level Security, Edge Functions em Deno) |
+| Planilhas | `xlsx` (importação de alunos por CSV/Excel) |
+| Qualidade | ESLint + TypeScript (`tsc -b` via `vite build`) |
+| Origem | Criado no [Lovable](https://lovable.dev), hoje **independente**: banco/Auth em um projeto Supabase próprio (ver [`MIGRACAO.md`](./MIGRACAO.md)) |
 
-### **[Contexto]**
-O objetivo é criar uma aplicação web que funcione como um boletim online para uma instituição de ensino. A plataforma precisa atender a dois perfis principais de usuários com diferentes permissões e funcionalidades:
-1.  **Professores:** Devem ser capazes de cadastrar e gerenciar turmas, alunos e matérias. A principal função deles é lançar as notas e o progresso dos alunos.
-2.  **Alunos:** Devem ter um portal de acesso para visualizar suas próprias notas, o andamento em cada matéria e o histórico do curso.
+> O backend real é o Supabase — não existe servidor Node próprio. A aplicação fala direto com o Postgres via `supabase-js`, e o **RLS** é a camada efetiva de autorização. Nenhuma dependência de runtime do Lovable permanece no código.
 
-### **[Tarefa]**
-Sua tarefa é detalhar um plano de projeto abrangente para a criação desta aplicação.
+---
 
-### **[Formato]**
-Apresente a resposta dividida nas seguintes seções:
-1.  **Funcionalidades Detalhadas:** Crie uma lista (bullet points) das funcionalidades para o perfil de "Professor" e outra para o perfil de "Aluno".
-2.  **Sugestão de Tecnologias (Tech Stack):** Recomende tecnologias para o Frontend, Backend e Banco de Dados.
-3.  **Estrutura do Banco de Dados:** Descreva as principais tabelas necessárias (ex: `Usuarios`, `Turmas`, `Alunos`, `Materias`, `Notas`) e como elas se relacionariam.
-4.  **Próximos Passos:** Liste as etapas recomendadas para iniciar o desenvolvimento do projeto.
+## Como rodar
 
-### **[Restrições]**
-* Foque em tecnologias modernas, escaláveis e de código aberto.
-* A interface do usuário (UI) deve ser descrita como simples e intuitiva para ambos os perfis.
-* A segurança dos dados é crucial; mencione a necessidade de autenticação e controle de acesso.
+### Pré-requisitos
 
-This project was built with [Lovable](https://lovable.dev).
+- Node.js 18+ e npm
+- O [Supabase CLI](https://supabase.com/docs/guides/cli) já vem como devDependency: use `npx supabase ...` (ou `npm run db:push`, `npm run functions:deploy`)
 
-## Build with Lovable
+### Variáveis de ambiente
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/637a7972-4884-4021-92c8-786bdbd64a35).
+Copie o modelo e preencha com os dados do seu projeto:
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+```bash
+cp .env.example .env
+```
 
-## Development
+```env
+VITE_SUPABASE_URL="https://seu-projeto.supabase.co"
+VITE_SUPABASE_PUBLISHABLE_KEY="sua-chave-anon-publicavel"
+```
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+- `VITE_SUPABASE_PUBLISHABLE_KEY` é a chave **anon/public**: pode ir para o browser, mas nunca use a `service_role` no frontend.
+- O `.env` está no `.gitignore`; use `.env.example` como referência.
+- Trocar de projeto Supabase exige apenas mudar essas duas variáveis — nenhum código muda.
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+### Instalação e desenvolvimento
+
+```bash
+git clone <url-do-repositorio>
+cd meu-boletim
+npm install
 npm run dev
 ```
+
+O Vite sobe em **http://localhost:8080** (host `::`, porta definida em `vite.config.ts`).
+
+### Scripts
+
+| Script | O que faz |
+| --- | --- |
+| `npm run dev` | Servidor de desenvolvimento na porta 8080 |
+| `npm run build` | Build de produção (`vite build`) |
+| `npm run build:dev` | Build em modo development |
+| `npm run preview` | Serve o build localmente |
+| `npm run lint` | ESLint em todo o projeto |
+| `npm run db:test` | Sobe um Postgres temporário e valida schema + RLS |
+| `npm run db:push` | Aplica `supabase/migrations` no projeto vinculado |
+| `npm run functions:deploy` | Publica todas as Edge Functions |
+
+> Existe apenas `package-lock.json` como lockfile (o antigo `bun.lockb` foi removido).
+
+---
+
+## Perfis e funcionalidades
+
+O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | professor | aluno`). Após o login, `src/lib/roles.ts` decide a página inicial pela prioridade **coordenador > professor > aluno** — e desvia para `/primeiro-acesso` quando a conta ainda tem a senha provisória.
+
+### Coordenador (`/coordenador`)
+
+- Cadastrar, editar (nome/e-mail) e excluir professores (e o primeiro coordenador do sistema) via `manage-staff`; a conta nasce com senha provisória e `must_change_password`.
+- Listar professores e ver quem ainda está "aguardando primeiro acesso".
+- Gerenciar o catálogo acadêmico: **cursos** (nome, sigla, total de semestres) e a **grade de cada semestre**; **matérias** (código, nome, carga horária, descrição).
+- Acompanhar (somente leitura) turmas, alunos, notas, presença e horários — as permissões de escrita dessas áreas são do professor.
+
+### Professor (`/professor`)
+
+- **Alunos** (`/professor/alunos`): cadastrar aluno (nome, e-mail, senha), importar em lote por CSV/Excel (`nome`, `email`, `senha`) e excluir contas de alunos.
+- **Turmas** (`/professor/turmas`): criar turma a partir de um curso/semestre (as matérias da grade entram automaticamente), definir cidade/ano, matricular e remover alunos, vincular/desvincular matérias e escolher o professor responsável por cada uma, editar dados da turma. Mostra o status dos semestres, a checagem de pendências e o botão de **fechar semestre**.
+- **Horários** (`/professor/horarios`): por turma e dia da semana, montar a ordem dos blocos de aula (matéria + quantidade de aulas, reordenáveis).
+- **Presença** (`/professor/presenca`): a chamada é montada a partir do horário do dia selecionado; as faltas são lançadas por bloco, com atalhos para "presente o dia todo", "falta o dia todo", "chegou atrasado" e "saiu mais cedo".
+- **Notas** (`/professor/notas`): lançar notas em lote por turma + matéria + tipo de avaliação (`prova`, `trabalho`, `participacao`, `projeto`) + data, com observações; consultar as últimas notas registradas.
+- **Cursos/Matérias**: as telas existem, mas a escrita é restrita ao coordenador pelo RLS (o dashboard do professor não expõe esses atalhos).
+
+### Aluno (`/aluno`)
+
+- **Minhas turmas**: turmas em que está matriculado, ano, semestre, data de matrícula e status.
+- **Minhas notas**: média por matéria em cada turma (média aritmética simples, arredondada); destaque verde a partir de 50.
+- **Minha frequência**: percentual de ausência por matéria, com faixas de cor (verde < 10%, amarelo 10–14%, laranja 15–19%, vermelho ≥ 20%).
+
+### Primeiro acesso
+
+Contas criadas por coordenador/professor recebem `app_metadata.must_change_password = true`. Ao entrar, o usuário é levado a `/primeiro-acesso` para definir a própria senha; a função `complete-first-access` grava a senha e limpa a flag.
+
+> O cadastro público (`/auth` → "Criar Conta") também está disponível. Ele cria a conta no Auth **sem papel**; esses usuários caem em `/dashboard` e não enxergam dados (o RLS bloqueia), mas o fluxo não é o caminho oficial de entrada.
+
+---
+
+## Rotas
+
+| Rota | Página | Público |
+| --- | --- | --- |
+| `/` | Redireciona conforme a sessão | público |
+| `/auth` | Login e cadastro | público |
+| `/primeiro-acesso` | Troca de senha obrigatória | autenticado |
+| `/reset-password` | Redefinição de senha via link do e-mail | público (com token) |
+| `/dashboard` | Página legada com atalhos para as áreas | autenticado |
+| `/coordenador` | Painel do coordenador | coordenador |
+| `/coordenador/professores` | Gestão de professores | coordenador |
+| `/professor` | Painel do professor | professor |
+| `/professor/alunos` | Alunos (CRUD + importação) | professor |
+| `/professor/turmas` | Turmas, matrículas, matérias, fechamento | professor |
+| `/professor/horarios` | Grade de horários por dia | professor |
+| `/professor/presenca` | Chamada | professor |
+| `/professor/notas` | Lançamento de notas | professor |
+| `/professor/cursos` | Cursos e grade curricular | coordenador |
+| `/professor/materias` | Matérias e carga horária | coordenador |
+| `/aluno` | Painel do aluno | aluno |
+| `/aluno/turmas` | Minhas turmas | aluno |
+| `/aluno/notas` | Minhas notas | aluno |
+| `/aluno/frequencia` | Minha frequência | aluno |
+| `*` | 404 | público |
+
+Não há componente de rota protegida: cada página verifica a sessão (e, em alguns casos, o papel) por conta própria. A proteção de dados efetiva vem do RLS.
+
+---
+
+## Estrutura do projeto
+
+```text
+meu-boletim/
+├── src/
+│   ├── App.tsx                     # Rotas e providers
+│   ├── main.tsx                    # Bootstrap do React
+│   ├── index.css                   # Tokens/Tailwind + estilos globais
+│   ├── components/ui/              # Componentes shadcn/ui (gerados)
+│   ├── hooks/                      # use-toast, use-mobile
+│   ├── integrations/supabase/
+│   │   ├── client.ts               # Cliente Supabase tipado (env-based)
+│   │   └── types.ts                # Tipos gerados do banco
+│   ├── lib/
+│   │   ├── roles.ts                # Papel do usuário e página inicial
+│   │   ├── semester.ts             # Matérias ativas, checagem e fechamento de semestre
+│   │   ├── absence.ts              # % de ausência e faixas de cor
+│   │   ├── workload.ts             # Conversão horas ⇄ aulas (45 min)
+│   │   └── utils.ts                # cn()
+│   └── pages/
+│       ├── Auth.tsx, PrimeiroAcesso.tsx, ResetPassword.tsx, Dashboard.tsx, Index.tsx
+│       ├── coordenador/            # Painel + Professores
+│       ├── professor/              # Painel, Alunos, Turmas, Cursos, Matérias,
+│       │                           # Horários, Presença, Notas
+│       └── aluno/                  # Painel, MinhasTurmas, MinhasNotas, MinhaFrequencia
+├── supabase/
+│   ├── config.toml                 # project_id local e verify_jwt das funções
+│   ├── functions/                  # Edge Functions (Deno)
+│   │   ├── create-student/
+│   │   ├── list-students/
+│   │   ├── delete-student/
+│   │   ├── manage-staff/
+│   │   └── complete-first-access/
+│   ├── migrations/                 # Baseline consolidado (única trilha ativa)
+│   ├── migrations_legacy/          # Histórico Lovable (não aplicar)
+│   └── tests/                      # Stubs do Supabase + testes de RLS
+├── scripts/
+│   ├── test-schema.ps1             # Valida schema/RLS em Postgres temporário
+│   └── migrate-data.ps1            # Copia dados entre projetos Supabase
+├── .env.example                    # Modelo das variáveis do Vite
+├── MIGRACAO.md                     # Runbook de saída do Lovable Cloud
+└── vite.config.ts                  # Porta 8080 e alias "@" → ./src
+```
+
+---
+
+## Modelo de dados
+
+Todas as tabelas ficam em `public` e usam UUID como PK.
+
+| Tabela | Campos principais | Papel |
+| --- | --- | --- |
+| `profiles` | `id` (= `auth.users.id`), `full_name`, `avatar_url` | Perfil exibido na UI; criado por trigger no signup |
+| `user_roles` | `user_id`, `role` (`coordenador/professor/aluno`) | Papéis; único por (`user_id`, `role`) |
+| `courses` | `name`, `code`, `total_semesters` | Curso e duração |
+| `course_subjects` | `course_id`, `semester_number`, `subject_id` | Grade curricular por semestre |
+| `subjects` | `code` (único), `name`, `description`, `workload_hours`, `total_lessons` (gerado) | Catálogo de matérias |
+| `classes` | `name`, `year`, `semester` (1–12), `course_id`, `city`, `teacher_id`, `course` (legado) | Turmas |
+| `class_semesters` | `class_id`, `semester_number`, `status` (`pendente/ativo/concluido`), `closed_at` | Progresso do curso dentro da turma (um ativo por turma) |
+| `class_subjects` | `class_id`, `subject_id`, `semester_number`, `teacher_id` | Vínculo turma ↔ matéria (e professor responsável) |
+| `enrollments` | `student_id`, `class_id`, `status` (`active/inactive/completed`) | Matrículas |
+| `grades` | `student_id`, `class_subject_id`, `grade_value` (0–100), `grade_type`, `grade_date`, `observations` | Notas |
+| `attendance` | `student_id`, `class_subject_id`, `attendance_date`, `total_classes`, `missed_classes`, `present`, `status` | Frequência por dia/matéria |
+| `class_schedules` | `class_id`, `subject_id`, `day_of_week` (1–6), `lessons_count` (0–20), `order_index` | Blocos de aula por dia |
+
+Relações em resumo:
+
+```text
+courses 1─N course_subjects N─1 subjects
+courses 1─N classes 1─N class_subjects N─1 subjects
+classes 1─N enrollments N─1 profiles (aluno)
+classes 1─N class_semesters
+class_subjects 1─N grades     N─1 profiles (aluno)
+class_subjects 1─N attendance N─1 profiles (aluno)
+classes 1─N class_schedules   N─1 subjects
+user_roles N─1 profiles
+```
+
+Índices úteis já criados: `user_id` de papéis, `student_id`/`class_id` de matrículas, `student_id` de notas e frequência, `class_id` de `class_subjects`, `class_schedules(class_id, day_of_week, order_index)`, além de índices únicos para notas (`student_id, class_subject_id, grade_type, grade_date`) e frequência (`student_id, class_subject_id, attendance_date`).
+
+### RLS (resumo)
+
+| Tabela | Aluno | Professor | Coordenador |
+| --- | --- | --- | --- |
+| `profiles` | vê/edita o próprio | vê todos | vê todos |
+| `user_roles` | vê o próprio | vê todos | vê todos |
+| `classes` | vê as turmas em que está matriculado | gerencia | vê |
+| `subjects` | vê | vê | gerencia |
+| `courses` / `course_subjects` | vê | vê | gerencia |
+| `class_subjects` | vê as da sua turma | gerencia | vê |
+| `class_semesters` | vê os da sua turma | gerencia | vê |
+| `enrollments` | vê as próprias | gerencia | vê |
+| `grades` | vê as próprias | gerencia | vê |
+| `attendance` | vê a própria | gerencia | vê |
+| `class_schedules` | vê os da sua turma | gerencia | vê |
+
+As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY DEFINER`).
+
+---
+
+## Regras de negócio
+
+**Notas**
+- Escala **0 a 100** (a escala original 0–10 foi substituída).
+- Tipos aceitos: `prova`, `trabalho`, `participacao`, `final`, `projeto`.
+- Chave de unicidade: aluno + vínculo turma/matéria + tipo + data — o lançamento é um *upsert*.
+- Na visão do aluno a média é a média aritmética simples das notas da matéria, arredondada; **≥ 50** aparece em verde, abaixo em vermelho.
+
+**Carga horária**
+- `total_lessons = round(workload_hours * 60 / 45)` — cada aula tem **45 minutos** (`src/lib/workload.ts`).
+
+**Frequência**
+- Percentual de ausência = `faltas / (total_lessons da matéria, se definido, senão aulas dadas)`.
+- Registro é agregado por dia e matéria (somatório dos blocos do horário). `status` é texto livre: `presente`, `parcial`, `falta`, `atraso`, `saida_antecipada`.
+- Faixas de cor em `src/lib/absence.ts`: < 10% verde, 10–14% amarelo, 15–19% laranja, ≥ 20% vermelho.
+
+**Semestre**
+- Toda turma nasce no 1º semestre do curso; `class_semesters` é criado para todos os semestres do curso, com apenas um `ativo` por turma.
+- **Fechamento**: cada matéria ativa precisa ter aulas dadas ≥ `total_lessons` (quando a carga horária existe) e nenhum aluno matriculado sem nota. Fechar marca o semestre atual como `concluido`, ativa o próximo, atualiza `classes.semester` e cria os vínculos de `class_subjects` do próximo semestre a partir da grade do curso. No último semestre, o curso é considerado concluído.
+
+---
+
+## Edge Functions
+
+Localizadas em `supabase/functions` (Deno). Todas usam `SUPABASE_SERVICE_ROLE_KEY` no servidor e validam o JWT do chamador.
+
+| Função | Quem pode chamar | O que faz |
+| --- | --- | --- |
+| `create-student` | professor ou coordenador | Cria usuário no Auth (`email_confirm: true`) e atribui o papel `aluno`; remove a conta se a atribuição falhar |
+| `list-students` | professor ou coordenador | Lista perfis de alunos + e-mails (via Admin API) |
+| `delete-student` | professor ou coordenador | Exclui a conta do aluno (após confirmar que o alvo é `aluno`) |
+| `manage-staff` | coordenador | `list` professores; `create` professor/coordenador; `update` nome/e-mail de professor; `delete` professor (vínculos como `teacher_id` ficam nulos). Sem coordenador existente, permite criar o primeiro (bootstrap). Cria contas com `must_change_password` |
+| `complete-first-access` | qualquer autenticado | Define a nova senha e limpa `must_change_password` |
+
+Deploy:
+
+```bash
+npx supabase link --project-ref <project-ref>
+npx supabase functions deploy
+```
+
+`supabase/config.toml` fixa `verify_jwt = false` para as cinco funções — as chaves
+públicas novas (`sb_publishable_...`) não são JWT, então o gateway não consegue
+validá-las. Cada função valida o token por conta própria com
+`admin.auth.getUser(jwt)` e checa o papel antes de usar `service_role`.
+
+---
+
+## Banco de dados e migrações
+
+Há **uma única trilha de migração ativa**:
+
+```
+supabase/migrations/20261118000000_baseline.sql
+```
+
+Ela consolida o estado final do schema: 12 tabelas, enum `app_role`
+(`coordenador | professor | aluno`), funções `has_role`/`handle_new_user`,
+trigger de criação de perfil e 34 políticas de RLS — incluindo a regra de que
+**papéis só são atribuídos pelas Edge Functions** (não existe policy de `INSERT`
+em `user_roles`).
+
+As trilhas antigas (`supabase/migrations` original e `drizzle/migrations`) foram
+preservadas em `supabase/migrations_legacy/` apenas como histórico. Não as
+aplique em um banco novo.
+
+### Validar antes de aplicar
+
+```bash
+npm run db:test
+```
+
+O script sobe um Postgres temporário com `initdb` (sem serviço nem admin),
+cria os stubs do Supabase (`auth.users`, `auth.uid()`, roles `anon`/
+`authenticated`/`service_role`), aplica o baseline e roda `supabase/tests/rls.sql`.
+Os testes cobrem isolamento do aluno, escrita do professor, escrita do
+coordenador, bloqueio de auto-promoção e ausência de acesso anônimo.
+
+### Aplicar
+
+```bash
+npx supabase db push
+```
+
+Ou cole o baseline no SQL Editor do projeto. O passo a passo completo de troca de
+projeto está em [`MIGRACAO.md`](./MIGRACAO.md).
+
+---
+
+## Segurança
+
+- **RLS habilitado em todas as tabelas**; a autorização não depende do frontend.
+- Papéis ficam fora de `profiles` (tabela dedicada `user_roles`), evitando escalada direta pelo usuário.
+- **Nenhum cliente atribui papéis**: não há policy de `INSERT` em `user_roles`; a atribuição é feita apenas pelas Edge Functions com `service_role`.
+- Contas criadas pela gestão nascem com senha provisória e troca obrigatória.
+- Edge Functions validam JWT e papel antes de usar o cliente administrativo.
+- A chave no `.env` é a publicável; a `service_role` existe apenas no runtime das funções.
+
+---
+
+## Diagnóstico do projeto
+
+### Correções aplicadas
+
+1. **Atribuição de papéis restrita.** A policy `"Professors can insert roles"` não existe mais no baseline: papéis passam a ser atribuídos apenas pelas Edge Functions com `service_role`, fechando a escalada de privilégio para `coordenador`.
+2. **Coordenador pode usar a página de Alunos.** `create-student`, `list-students` e `delete-student` aceitam `professor` **ou** `coordenador`.
+3. **Migrações consolidadas.** As duas trilhas (Supabase + Drizzle) viraram um baseline único, validado por testes de RLS (`npm run db:test`).
+4. **Desacoplamento do Lovable.** Dependências `@lovable.dev/*` e o storage de sessão do editor foram removidos; o cliente usa `localStorage` e apenas variáveis de ambiente.
+5. **Redefinição de senha.** Nova rota `/reset-password` e link "Esqueci minha senha" no login.
+
+### Pendências
+
+**Alta**
+1. **Sem guarda de rota.** Qualquer sessão abre `/professor/*` e `/coordenador/*`; o RLS impede dados, mas a UX quebra (listas vazias, botões que falham por permissão). Falta um `ProtectedRoute`/layout por papel.
+2. **Cadastro público.** A tela de login ainda mostra "Criar Conta", mas o signup já está **desabilitado** no projeto Supabase (quem cria contas são as Edge Functions). A aba pode ser removida da UI.
+
+**Média**
+3. `classes.course` (texto) está marcado como deprecado, mas ainda é escrito por Turmas e lido por MinhasNotas/MinhaFrequencia. Migre as leituras para o join com `courses` e remova a coluna.
+4. `/dashboard` ainda anuncia funcionalidades genéricas e permite navegar para qualquer área. Pode virar um redirect para `homeForUser`.
+5. **Histórico de notas faz N+1 consultas** (uma por nota, buscando aluno, turma e matéria) e limita a 50 registros. Um `select` com joins resolveria. React Query está instalado e não é usado — padronizar cache/estado ajudaria as telas que encadeiam muitas consultas.
+6. Limiares de aprovação (50) e de ausência (10/15/20) estão espalhados em componentes; centralizar em `src/lib`.
+
+**Baixa**
+7. Dependências de scaffolding sem uso direto (recharts, react-hook-form, date-fns, embla, vaul etc.) aumentam o install; podem ser removidas com os componentes shadcn correspondentes.
+8. Não há testes automatizados de UI nem CI; existem `npm run lint` e `npm run db:test` (schema/RLS). O lint ainda acusa `no-explicit-any` em páginas antigas.
+
+---
+
+## Próximos passos sugeridos
+
+1. Criar `ProtectedRoute` + layouts por perfil e transformar `/dashboard` em redirect.
+2. Remover `classes.course` e ajustar as telas do aluno para usar `courses`.
+3. Padronizar acesso a dados (React Query) e constantes de negócio.
+4. Adicionar testes de regras (média, frequência, fechamento de semestre) e um workflow de lint/build.
+5. Desligar o projeto antigo no Lovable Cloud após validar a migração.
+
+---
+
+## Independência do Lovable
+
+O código não depende mais de runtime do Lovable:
+
+- `@lovable.dev/vite-plugin-dev-server-bridge`, `@lovable.dev/vite-plugin-hmr-gate` e `lovable-tagger` foram removidos;
+- o storage de sessão que conversava com o editor (`previewAuthStorage.ts`) foi substituído pelo `localStorage` padrão;
+- metatags de Open Graph do Lovable saíram do `index.html`;
+- o schema vive em uma trilha única em `supabase/migrations`.
+
+O passo a passo para criar o projeto Supabase próprio, copiar os dados e apontar o
+frontend está em [`MIGRACAO.md`](./MIGRACAO.md). O arquivo
+`.lovable/north-star/north-star.md` é mantido apenas como registro do produto e
+pode ser removido quando o editor não for mais usado.

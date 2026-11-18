@@ -1,10 +1,24 @@
-project_id = "tljjoarrlscpbtvjuget"
+project_id = "meu-boletim"
 
+# verify_jwt = false: as chaves públicas novas (sb_publishable_...) não são JWT,
+# então o gateway não consegue validá-las. Cada função valida o token por conta
+# própria com admin.auth.getUser(jwt) + checagem de papel antes de qualquer
+# operação com service_role.
 [functions.create-student]
-verify_jwt = true
+verify_jwt = false
 
 [functions.delete-student]
-verify_jwt = true
+verify_jwt = false
 
 [functions.list-students]
-verify_jwt = true
+verify_jwt = false
+
+[functions.manage-staff]
+verify_jwt = false
+
+[functions.complete-first-access]
+verify_jwt = false
+
+[auth]
+site_url = "http://localhost:8080"
+additional_redirect_urls = ["http://localhost:8080/**", "http://localhost:8080/reset-password"]
