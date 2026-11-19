@@ -23,6 +23,7 @@ import AlunoDashboard from "./pages/aluno/AlunoDashboard";
 import MinhasTurmas from "./pages/aluno/MinhasTurmas";
 import MinhasNotas from "./pages/aluno/MinhasNotas";
 import MinhaFrequencia from "./pages/aluno/MinhaFrequencia";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 const queryClient = new QueryClient();
 
@@ -35,23 +36,36 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/auth" element={<Auth />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/coordenador" element={<CoordenadorDashboard />} />
-          <Route path="/coordenador/professores" element={<Professores />} />
           <Route path="/primeiro-acesso" element={<PrimeiroAcesso />} />
           <Route path="/reset-password" element={<ResetPassword />} />
-          <Route path="/professor" element={<ProfessorDashboard />} />
-          <Route path="/professor/alunos" element={<Alunos />} />
-          <Route path="/professor/turmas" element={<Turmas />} />
-          <Route path="/professor/cursos" element={<Cursos />} />
-          <Route path="/professor/materias" element={<Materias />} />
-          <Route path="/professor/notas" element={<Notas />} />
-          <Route path="/professor/presenca" element={<Presenca />} />
-          <Route path="/professor/horarios" element={<Horarios />} />
-          <Route path="/aluno" element={<AlunoDashboard />} />
-          <Route path="/aluno/turmas" element={<MinhasTurmas />} />
-          <Route path="/aluno/notas" element={<MinhasNotas />} />
-          <Route path="/aluno/frequencia" element={<MinhaFrequencia />} />
+
+          {/* Qualquer sessão autenticada */}
+          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+
+          {/* Coordenador */}
+          <Route path="/coordenador" element={<ProtectedRoute allow={["coordenador"]}><CoordenadorDashboard /></ProtectedRoute>} />
+          <Route path="/coordenador/professores" element={<ProtectedRoute allow={["coordenador"]}><Professores /></ProtectedRoute>} />
+
+          {/* Professor */}
+          <Route path="/professor" element={<ProtectedRoute allow={["professor"]}><ProfessorDashboard /></ProtectedRoute>} />
+
+          {/* Professor e coordenador */}
+          <Route path="/professor/alunos" element={<ProtectedRoute allow={["professor", "coordenador"]}><Alunos /></ProtectedRoute>} />
+          <Route path="/professor/turmas" element={<ProtectedRoute allow={["professor", "coordenador"]}><Turmas /></ProtectedRoute>} />
+          <Route path="/professor/notas" element={<ProtectedRoute allow={["professor", "coordenador"]}><Notas /></ProtectedRoute>} />
+          <Route path="/professor/presenca" element={<ProtectedRoute allow={["professor", "coordenador"]}><Presenca /></ProtectedRoute>} />
+          <Route path="/professor/horarios" element={<ProtectedRoute allow={["professor", "coordenador"]}><Horarios /></ProtectedRoute>} />
+
+          {/* Catálogo acadêmico: escrita é do coordenador */}
+          <Route path="/professor/cursos" element={<ProtectedRoute allow={["coordenador"]}><Cursos /></ProtectedRoute>} />
+          <Route path="/professor/materias" element={<ProtectedRoute allow={["coordenador"]}><Materias /></ProtectedRoute>} />
+
+          {/* Aluno */}
+          <Route path="/aluno" element={<ProtectedRoute allow={["aluno"]}><AlunoDashboard /></ProtectedRoute>} />
+          <Route path="/aluno/turmas" element={<ProtectedRoute allow={["aluno"]}><MinhasTurmas /></ProtectedRoute>} />
+          <Route path="/aluno/notas" element={<ProtectedRoute allow={["aluno"]}><MinhasNotas /></ProtectedRoute>} />
+          <Route path="/aluno/frequencia" element={<ProtectedRoute allow={["aluno"]}><MinhaFrequencia /></ProtectedRoute>} />
+
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

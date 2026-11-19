@@ -12,6 +12,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ArrowLeft, CheckCheck, Save, ChevronDown } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useRoles } from "@/hooks/use-roles";
+import { ReadOnlyNotice } from "@/components/ReadOnlyNotice";
 
 interface Block { order_index: number; subject_id: string; lessons_count: number; code: string; name: string }
 interface Student { id: string; full_name: string }
@@ -22,6 +24,8 @@ const today = () => new Date().toLocaleDateString("sv-SE");
 
 const Presenca = () => {
   const navigate = useNavigate();
+  const { isProfessor } = useRoles();
+  const readOnly = !isProfessor;
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
   const [classId, setClassId] = useState("");
   const [date, setDate] = useState(today());
@@ -170,6 +174,7 @@ const Presenca = () => {
       </header>
 
       <main className="container mx-auto px-4 py-8 space-y-6">
+        {readOnly && <ReadOnlyNotice what="a chamada é exibida" />}
         <Card>
           <CardContent className="pt-6 grid gap-4 md:grid-cols-3">
             <div className="space-y-2">
@@ -199,7 +204,7 @@ const Presenca = () => {
                   {blocks.length ? `${blocks.length} blocos, ${totalLessons} aulas no dia. Digite as faltas de cada bloco ou use os atalhos.` : ""}
                 </CardDescription>
               </div>
-              {blocks.length > 0 && students.length > 0 && (
+              {!readOnly && blocks.length > 0 && students.length > 0 && (
                 <div className="flex gap-2">
                   <Button variant="outline" onClick={allPresent}><CheckCheck className="mr-2 h-4 w-4" />Todos presentes</Button>
                   <Button onClick={save} disabled={saving}><Save className="mr-2 h-4 w-4" />{saving ? "Salvando..." : "Salvar Chamada"}</Button>
@@ -225,7 +230,7 @@ const Presenca = () => {
                           </TableHead>
                         ))}
                         <TableHead className="text-center">Assistidas</TableHead>
-                        <TableHead>Atalhos</TableHead>
+                        {!readOnly && <TableHead>Atalhos</TableHead>}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -240,6 +245,11 @@ const Presenca = () => {
                               const tone = m === 0 ? "bg-secondary/15 text-secondary" : m === b.lessons_count ? "bg-destructive/15 text-destructive" : "bg-accent text-accent-foreground";
                               return (
                                 <TableCell key={i} className="text-center">
+                                  {readOnly ? (
+                                    <span className={`inline-block rounded-md px-3 py-1 text-sm font-medium ${tone}`}>
+                                      {b.lessons_count - m}/{b.lessons_count}
+                                    </span>
+                                  ) : (
                                   <Popover>
                                     <PopoverTrigger asChild>
                                       <button className={`rounded-md px-3 py-1 text-sm font-medium ${tone}`}>
@@ -260,10 +270,12 @@ const Presenca = () => {
                                       </div>
                                     </PopoverContent>
                                   </Popover>
+                                  )}
                                 </TableCell>
                               );
                             })}
                             <TableCell className="text-center font-medium">{totalLessons - totalMissed}/{totalLessons}</TableCell>
+                            {!readOnly && (
                             <TableCell>
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
@@ -289,6 +301,7 @@ const Presenca = () => {
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </TableCell>
+                            )}
                           </TableRow>
                         );
                       })}

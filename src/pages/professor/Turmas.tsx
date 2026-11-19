@@ -61,6 +61,7 @@ const Turmas = () => {
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
   const [teachers, setTeachers] = useState<Student[]>([]);
   const [me, setMe] = useState<string>("");
+  const [meIsProfessor, setMeIsProfessor] = useState(false);
   const [subjectTeachers, setSubjectTeachers] = useState<Record<string, string>>({});
   const [editTeachers, setEditTeachers] = useState<Record<string, string>>({});
   const [subjectsOpen, setSubjectsOpen] = useState(false);
@@ -106,6 +107,13 @@ const Turmas = () => {
     ]);
     const { data: { user: cu } } = await supabase.auth.getUser();
     setMe(cu?.id ?? "");
+    // Só professor se torna responsável pela turma/matéria; coordenador cria a
+    // turma como administrador e deixa o professor ser escolhido no seletor.
+    const { data: myRoles } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", cu?.id ?? "");
+    setMeIsProfessor((myRoles || []).some((r) => r.role === "professor"));
     const { data: profRoles } = await supabase.from("user_roles").select("user_id").eq("role", "professor");
     const pids = (profRoles || []).map((x) => x.user_id);
     if (pids.length) {
@@ -143,7 +151,7 @@ const Turmas = () => {
       course_id: formData.course_id,
       course: course?.name ?? null,
       city: formData.city || null,
-      teacher_id: user?.id,
+      teacher_id: meIsProfessor ? user?.id : null,
     }).select("id").single();
 
     if (!error && created && course) {
@@ -164,7 +172,7 @@ const Turmas = () => {
 
     if (!error && created && selectedSubjects.length > 0) {
       const { error: csError } = await supabase.from("class_subjects").insert(
-        selectedSubjects.map((sid) => ({ class_id: created.id, subject_id: sid, teacher_id: subjectTeachers[sid] || user?.id, semester_number: 1 }))
+        selectedSubjects.map((sid) => ({ class_id: created.id, subject_id: sid, teacher_id: subjectTeachers[sid] || (meIsProfessor ? user?.id : null), semester_number: 1 }))
       );
       if (csError) toast({ title: "Erro ao vincular matérias", description: csError.message, variant: "destructive" });
     }
@@ -194,7 +202,7 @@ const Turmas = () => {
     setFormData((f) => ({ ...f, course_id: courseId, semester }));
     const ids = courseSubjects.filter((cs) => cs.course_id === courseId && cs.semester_number === semester).map((cs) => cs.subject_id);
     setSelectedSubjects(ids);
-    setSubjectTeachers(Object.fromEntries(ids.map((id) => [id, me])));
+    setSubjectTeachers(Object.fromEntries(ids.map((id) => [id, meIsProfessor ? me : ""])));
   };
   const filteredStudents = allStudents.filter((st) =>
     st.full_name.toLowerCase().includes(studentSearch.toLowerCase())
@@ -216,7 +224,7 @@ const Turmas = () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (toAdd.length) {
       const { error } = await supabase.from("class_subjects").insert(
-        toAdd.map((sid) => ({ class_id: subjectsClass.id, subject_id: sid, teacher_id: editTeachers[sid] || user?.id, semester_number: subjectsClass.semester }))
+        toAdd.map((sid) => ({ class_id: subjectsClass.id, subject_id: sid, teacher_id: editTeachers[sid] || (meIsProfessor ? user?.id : null), semester_number: subjectsClass.semester }))
       );
       if (error) return toast({ title: "Erro ao vincular", description: error.message, variant: "destructive" });
     }

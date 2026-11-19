@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft, ArrowDown, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useRoles } from "@/hooks/use-roles";
+import { ReadOnlyNotice } from "@/components/ReadOnlyNotice";
 
 const DAYS = [
   { n: 1, label: "Segunda" },
@@ -24,6 +26,8 @@ type Block = { subject_id: string; lessons_count: number };
 
 const Horarios = () => {
   const navigate = useNavigate();
+  const { isProfessor } = useRoles();
+  const readOnly = !isProfessor;
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
   const [classId, setClassId] = useState("");
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -98,6 +102,7 @@ const Horarios = () => {
         </div>
       </header>
       <main className="container mx-auto px-4 py-8 space-y-6">
+        {readOnly && <ReadOnlyNotice what="os horários são exibidos" />}
         <Card>
           <CardHeader><CardTitle>Escolha a turma</CardTitle></CardHeader>
           <CardContent>
@@ -114,9 +119,11 @@ const Horarios = () => {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Ordem das aulas do dia</CardTitle>
-              <Button onClick={save} disabled={saving || !subjects.length}>
-                <Save className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Salvar Horário"}
-              </Button>
+              {!readOnly && (
+                <Button onClick={save} disabled={saving || !subjects.length}>
+                  <Save className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Salvar Horário"}
+                </Button>
+              )}
             </CardHeader>
             <CardContent className="space-y-4">
               {!subjects.length ? (
@@ -136,31 +143,45 @@ const Horarios = () => {
                   {blocks.length === 0 && <p className="text-muted-foreground">Nenhuma aula neste dia.</p>}
 
                   <div className="space-y-2">
-                    {blocks.map((b, i) => (
-                      <div key={i} className="flex flex-wrap items-center gap-3 rounded-md border p-3">
-                        <span className="w-8 text-center font-bold text-primary">{i + 1}º</span>
-                        <Select value={b.subject_id} onValueChange={(v) => update((x) => { x[i] = { ...x[i], subject_id: v }; return x; })}>
-                          <SelectTrigger className="w-64"><SelectValue placeholder="Matéria" /></SelectTrigger>
-                          <SelectContent>
-                            {subjects.map((s) => <SelectItem key={s.id} value={s.id}>{s.code} — {s.name}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
-                        <Input type="number" min={1} max={20} className="w-20 text-center" value={b.lessons_count}
-                          onChange={(e) => update((x) => { x[i] = { ...x[i], lessons_count: Math.max(0, Math.min(20, parseInt(e.target.value) || 0)) }; return x; })} />
-                        <span className="text-sm text-muted-foreground">aulas</span>
-                        <div className="ml-auto flex gap-1">
-                          <Button size="icon" variant="ghost" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Subir"><ArrowUp className="h-4 w-4" /></Button>
-                          <Button size="icon" variant="ghost" onClick={() => move(i, 1)} disabled={i === blocks.length - 1} aria-label="Descer"><ArrowDown className="h-4 w-4" /></Button>
-                          <Button size="icon" variant="ghost" onClick={() => update((x) => x.filter((_, k) => k !== i))} aria-label="Remover"><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    {blocks.map((b, i) => {
+                      const sub = subjects.find((s) => s.id === b.subject_id);
+                      return (
+                        <div key={i} className="flex flex-wrap items-center gap-3 rounded-md border p-3">
+                          <span className="w-8 text-center font-bold text-primary">{i + 1}º</span>
+                          {readOnly ? (
+                            <>
+                              <span className="text-sm">{sub ? `${sub.code} — ${sub.name}` : "Matéria"}</span>
+                              <span className="text-sm text-muted-foreground">{b.lessons_count} aulas</span>
+                            </>
+                          ) : (
+                            <>
+                              <Select value={b.subject_id} onValueChange={(v) => update((x) => { x[i] = { ...x[i], subject_id: v }; return x; })}>
+                                <SelectTrigger className="w-64"><SelectValue placeholder="Matéria" /></SelectTrigger>
+                                <SelectContent>
+                                  {subjects.map((s) => <SelectItem key={s.id} value={s.id}>{s.code} — {s.name}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                              <Input type="number" min={1} max={20} className="w-20 text-center" value={b.lessons_count}
+                                onChange={(e) => update((x) => { x[i] = { ...x[i], lessons_count: Math.max(0, Math.min(20, parseInt(e.target.value) || 0)) }; return x; })} />
+                              <span className="text-sm text-muted-foreground">aulas</span>
+                              <div className="ml-auto flex gap-1">
+                                <Button size="icon" variant="ghost" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Subir"><ArrowUp className="h-4 w-4" /></Button>
+                                <Button size="icon" variant="ghost" onClick={() => move(i, 1)} disabled={i === blocks.length - 1} aria-label="Descer"><ArrowDown className="h-4 w-4" /></Button>
+                                <Button size="icon" variant="ghost" onClick={() => update((x) => x.filter((_, k) => k !== i))} aria-label="Remover"><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                              </div>
+                            </>
+                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <Button variant="outline" onClick={() => update((x) => [...x, { subject_id: "", lessons_count: 1 }])}>
-                      <Plus className="mr-2 h-4 w-4" /> Adicionar bloco
-                    </Button>
+                  <div className={readOnly ? "flex items-center justify-end" : "flex items-center justify-between"}>
+                    {!readOnly && (
+                      <Button variant="outline" onClick={() => update((x) => [...x, { subject_id: "", lessons_count: 1 }])}>
+                        <Plus className="mr-2 h-4 w-4" /> Adicionar bloco
+                      </Button>
+                    )}
                     <span className="font-semibold">Total do dia: {total(day)} aulas</span>
                   </div>
                 </>

@@ -11,6 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, Save } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useRoles } from "@/hooks/use-roles";
+import { ReadOnlyNotice } from "@/components/ReadOnlyNotice";
 
 interface Class {
   id: string;
@@ -62,6 +64,8 @@ interface HistoricalGrade {
 
 const Notas = () => {
   const navigate = useNavigate();
+  const { isProfessor } = useRoles();
+  const readOnly = !isProfessor;
   const [loading, setLoading] = useState(false);
   
   // Estados para seleção de contexto
@@ -101,6 +105,9 @@ const Notas = () => {
         setClassSubjectId(cs.id);
         return;
       }
+      // Coordenador não cria vínculo turma-matéria: quem faz isso é o professor,
+      // pela tela de Turmas. Sem vínculo, a consulta fica sem contexto.
+      if (!isProfessor) return;
       // Vínculo turma-matéria ainda não existe: cria automaticamente
       const { data: { user } } = await supabase.auth.getUser();
       const { data, error } = await supabase
@@ -270,7 +277,7 @@ const Notas = () => {
     setLoading(false);
     toast({
       title: `${studentsWithGrades.length} alunos carregados`,
-      description: "Preencha as notas e clique em Salvar",
+      description: readOnly ? "Notas registradas para esta avaliação" : "Preencha as notas e clique em Salvar",
     });
   };
 
@@ -420,6 +427,7 @@ const Notas = () => {
       </header>
 
       <main className="container mx-auto px-4 py-8 space-y-6">
+        {readOnly && <ReadOnlyNotice what="as notas são exibidas" />}
         {/* Card de Lançamento de Notas */}
         <Card>
           <CardHeader>
@@ -503,8 +511,8 @@ const Notas = () => {
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-[40%]">Aluno</TableHead>
-                        <TableHead className="w-[15%]">Nota Atual</TableHead>
-                        <TableHead className="w-[20%]">Nova Nota (0-100)</TableHead>
+                        {!readOnly && <TableHead className="w-[15%]">Nota Atual</TableHead>}
+                        <TableHead className="w-[20%]">{readOnly ? "Nota" : "Nova Nota (0-100)"}</TableHead>
                         <TableHead className="w-[25%]">Observações</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -521,12 +529,17 @@ const Notas = () => {
                             <TableCell className="font-medium">
                               {student.full_name}
                             </TableCell>
+                            {!readOnly && (
+                              <TableCell>
+                                {student.existing_grade
+                                  ? Math.round(student.existing_grade.grade_value)
+                                  : "-"}
+                              </TableCell>
+                            )}
                             <TableCell>
-                              {student.existing_grade
-                                ? Math.round(student.existing_grade.grade_value)
-                                : "-"}
-                            </TableCell>
-                            <TableCell>
+                              {readOnly ? (
+                                <span>{input.grade_value || "-"}</span>
+                              ) : (
                               <Input
                                 type="number"
                                 step="10"
@@ -539,8 +552,12 @@ const Notas = () => {
                                 className="w-24"
                                 placeholder="0-100"
                               />
+                              )}
                             </TableCell>
                             <TableCell>
+                              {readOnly ? (
+                                <span className="text-muted-foreground">{input.observations || "-"}</span>
+                              ) : (
                               <Textarea
                                 value={input.observations}
                                 onChange={(e) =>
@@ -550,6 +567,7 @@ const Notas = () => {
                                 rows={1}
                                 placeholder="Observações opcionais"
                               />
+                              )}
                             </TableCell>
                           </TableRow>
                         );
@@ -560,12 +578,16 @@ const Notas = () => {
 
                 <div className="flex items-center justify-between">
                   <p className="text-sm text-muted-foreground">
-                    {Array.from(gradeInputs.values()).filter(i => i.grade_value !== "").length} de {enrolledStudents.length} notas preenchidas
+                    {readOnly
+                      ? `${enrolledStudents.length} aluno(s) nesta turma`
+                      : `${Array.from(gradeInputs.values()).filter(i => i.grade_value !== "").length} de ${enrolledStudents.length} notas preenchidas`}
                   </p>
-                  <Button onClick={handleSaveGrades} disabled={loading} size="lg">
-                    <Save className="mr-2 h-4 w-4" />
-                    Salvar Todas as Notas
-                  </Button>
+                  {!readOnly && (
+                    <Button onClick={handleSaveGrades} disabled={loading} size="lg">
+                      <Save className="mr-2 h-4 w-4" />
+                      Salvar Todas as Notas
+                    </Button>
+                  )}
                 </div>
               </div>
             )}

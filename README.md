@@ -83,7 +83,8 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 - Cadastrar, editar (nome/e-mail) e excluir professores (e o primeiro coordenador do sistema) via `manage-staff`; a conta nasce com senha provisória e `must_change_password`.
 - Listar professores e ver quem ainda está "aguardando primeiro acesso".
 - Gerenciar o catálogo acadêmico: **cursos** (nome, sigla, total de semestres) e a **grade de cada semestre**; **matérias** (código, nome, carga horária, descrição).
-- Acompanhar (somente leitura) turmas, alunos, notas, presença e horários — as permissões de escrita dessas áreas são do professor.
+- Acompanhar (somente leitura) notas, presença e horários — as permissões de escrita dessas áreas são do professor.
+- **Gerenciar turmas** como o professor: criar/editar/excluir turma, vincular matérias, escolher o professor de cada uma e matricular alunos. (A turma criada pelo coordenador fica sem professor responsável até ele ser escolhido no seletor.)
 
 ### Professor (`/professor`)
 
@@ -104,7 +105,9 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 
 Contas criadas por coordenador/professor recebem `app_metadata.must_change_password = true`. Ao entrar, o usuário é levado a `/primeiro-acesso` para definir a própria senha; a função `complete-first-access` grava a senha e limpa a flag.
 
-> O cadastro público (`/auth` → "Criar Conta") também está disponível. Ele cria a conta no Auth **sem papel**; esses usuários caem em `/dashboard` e não enxergam dados (o RLS bloqueia), mas o fluxo não é o caminho oficial de entrada.
+> Não existe autocadastro. A aba "Criar Conta" foi removida da tela de login e o
+> signup público está desabilitado no Supabase: contas são criadas apenas pelas
+> Edge Functions (`manage-staff`, `create-student`).
 
 ---
 
@@ -223,12 +226,12 @@ user_roles N─1 profiles
 | --- | --- | --- | --- |
 | `profiles` | vê/edita o próprio | vê todos | vê todos |
 | `user_roles` | vê o próprio | vê todos | vê todos |
-| `classes` | vê as turmas em que está matriculado | gerencia | vê |
+| `classes` | vê as turmas em que está matriculado | gerencia | gerencia |
 | `subjects` | vê | vê | gerencia |
 | `courses` / `course_subjects` | vê | vê | gerencia |
-| `class_subjects` | vê as da sua turma | gerencia | vê |
-| `class_semesters` | vê os da sua turma | gerencia | vê |
-| `enrollments` | vê as próprias | gerencia | vê |
+| `class_subjects` | vê as da sua turma | gerencia | gerencia |
+| `class_semesters` | vê os da sua turma | gerencia | gerencia |
+| `enrollments` | vê as próprias | gerencia | gerencia |
 | `grades` | vê as próprias | gerencia | vê |
 | `attendance` | vê a própria | gerencia | vê |
 | `class_schedules` | vê os da sua turma | gerencia | vê |
@@ -351,7 +354,7 @@ projeto está em [`MIGRACAO.md`](./MIGRACAO.md).
 
 **Alta**
 1. **Sem guarda de rota.** Qualquer sessão abre `/professor/*` e `/coordenador/*`; o RLS impede dados, mas a UX quebra (listas vazias, botões que falham por permissão). Falta um `ProtectedRoute`/layout por papel.
-2. **Cadastro público.** A tela de login ainda mostra "Criar Conta", mas o signup já está **desabilitado** no projeto Supabase (quem cria contas são as Edge Functions). A aba pode ser removida da UI.
+2. **Cadastro público.** O signup está **desabilitado** no projeto Supabase (quem cria contas são as Edge Functions) e a aba "Criar Conta" foi removida da tela de login.
 
 **Média**
 3. `classes.course` (texto) está marcado como deprecado, mas ainda é escrito por Turmas e lido por MinhasNotas/MinhaFrequencia. Migre as leituras para o join com `courses` e remova a coluna.
