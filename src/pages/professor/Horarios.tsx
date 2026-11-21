@@ -26,8 +26,11 @@ type Block = { subject_id: string; lessons_count: number };
 
 const Horarios = () => {
   const navigate = useNavigate();
-  const { isProfessor } = useRoles();
-  const readOnly = !isProfessor;
+  const { isProfessor, isCoordenador, loading } = useRoles();
+  // Professor e coordenador montam o horário da turma; notas e presença
+  // continuam exclusivas do professor. Durante o carregamento dos papéis não
+  // mostramos o aviso de leitura para não piscar na tela.
+  const readOnly = !loading && !isProfessor && !isCoordenador;
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
   const [classId, setClassId] = useState("");
   const [subjects, setSubjects] = useState<Subject[]>([]);

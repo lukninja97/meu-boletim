@@ -83,8 +83,9 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 - Cadastrar, editar (nome/e-mail) e excluir professores (e o primeiro coordenador do sistema) via `manage-staff`; a conta nasce com senha provisória e `must_change_password`.
 - Listar professores e ver quem ainda está "aguardando primeiro acesso".
 - Gerenciar o catálogo acadêmico: **cursos** (nome, sigla, total de semestres) e a **grade de cada semestre**; **matérias** (código, nome, carga horária, descrição).
-- Acompanhar (somente leitura) notas, presença e horários — as permissões de escrita dessas áreas são do professor.
+- Acompanhar (somente leitura) notas e presença — o lançamento é do professor.
 - **Gerenciar turmas** como o professor: criar/editar/excluir turma, vincular matérias, escolher o professor de cada uma e matricular alunos. (A turma criada pelo coordenador fica sem professor responsável até ele ser escolhido no seletor.)
+- **Gerenciar horários**: montar e alterar a ordem dos blocos de aula de cada turma/dia (mesma tela do professor).
 
 ### Professor (`/professor`)
 
@@ -93,7 +94,7 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 - **Horários** (`/professor/horarios`): por turma e dia da semana, montar a ordem dos blocos de aula (matéria + quantidade de aulas, reordenáveis).
 - **Presença** (`/professor/presenca`): a chamada é montada a partir do horário do dia selecionado; as faltas são lançadas por bloco, com atalhos para "presente o dia todo", "falta o dia todo", "chegou atrasado" e "saiu mais cedo".
 - **Notas** (`/professor/notas`): lançar notas em lote por turma + matéria + tipo de avaliação (`prova`, `trabalho`, `participacao`, `projeto`) + data, com observações; consultar as últimas notas registradas.
-- **Cursos/Matérias**: as telas existem, mas a escrita é restrita ao coordenador pelo RLS (o dashboard do professor não expõe esses atalhos).
+- **Cursos/Matérias**: as telas são exclusivas do coordenador (a rota exige o papel; o dashboard do professor não expõe esses atalhos).
 
 ### Aluno (`/aluno`)
 
@@ -113,21 +114,25 @@ Contas criadas por coordenador/professor recebem `app_metadata.must_change_passw
 
 ## Rotas
 
-| Rota | Página | Público |
+Todas as rotas internas passam por `src/components/ProtectedRoute.tsx`: exige
+sessão, desvia senha provisória para `/primeiro-acesso` e confere o papel do
+usuário. A autorização dos dados continua no RLS.
+
+| Rota | Página | Acesso |
 | --- | --- | --- |
 | `/` | Redireciona conforme a sessão | público |
-| `/auth` | Login e cadastro | público |
+| `/auth` | Login | público |
 | `/primeiro-acesso` | Troca de senha obrigatória | autenticado |
 | `/reset-password` | Redefinição de senha via link do e-mail | público (com token) |
 | `/dashboard` | Página legada com atalhos para as áreas | autenticado |
 | `/coordenador` | Painel do coordenador | coordenador |
 | `/coordenador/professores` | Gestão de professores | coordenador |
 | `/professor` | Painel do professor | professor |
-| `/professor/alunos` | Alunos (CRUD + importação) | professor |
-| `/professor/turmas` | Turmas, matrículas, matérias, fechamento | professor |
-| `/professor/horarios` | Grade de horários por dia | professor |
-| `/professor/presenca` | Chamada | professor |
-| `/professor/notas` | Lançamento de notas | professor |
+| `/professor/alunos` | Alunos (CRUD + importação) | professor e coordenador |
+| `/professor/turmas` | Turmas, matrículas, matérias, fechamento | professor e coordenador |
+| `/professor/horarios` | Grade de horários por dia | professor e coordenador |
+| `/professor/presenca` | Chamada | professor (coordenador só visualiza) |
+| `/professor/notas` | Lançamento de notas | professor (coordenador só visualiza) |
 | `/professor/cursos` | Cursos e grade curricular | coordenador |
 | `/professor/materias` | Matérias e carga horária | coordenador |
 | `/aluno` | Painel do aluno | aluno |
@@ -234,7 +239,7 @@ user_roles N─1 profiles
 | `enrollments` | vê as próprias | gerencia | gerencia |
 | `grades` | vê as próprias | gerencia | vê |
 | `attendance` | vê a própria | gerencia | vê |
-| `class_schedules` | vê os da sua turma | gerencia | vê |
+| `class_schedules` | vê os da sua turma | gerencia | gerencia |
 
 As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY DEFINER`).
 
@@ -349,28 +354,29 @@ projeto está em [`MIGRACAO.md`](./MIGRACAO.md).
 3. **Migrações consolidadas.** As duas trilhas (Supabase + Drizzle) viraram um baseline único, validado por testes de RLS (`npm run db:test`).
 4. **Desacoplamento do Lovable.** Dependências `@lovable.dev/*` e o storage de sessão do editor foram removidos; o cliente usa `localStorage` e apenas variáveis de ambiente.
 5. **Redefinição de senha.** Nova rota `/reset-password` e link "Esqueci minha senha" no login.
+6. **Guarda de rota por papel.** `ProtectedRoute` aplicado a todas as rotas internas: sessão obrigatória, senha provisória desviada para `/primeiro-acesso` e cada área restrita ao seu papel (coordenador, professor ou aluno).
+7. **Coordenador gerencia turmas e horários.** O RLS passou de leitura para escrita em turmas, semestres, matrículas, vínculos turma-matéria e horários; notas e presença continuam exclusivas do professor.
 
 ### Pendências
 
 **Alta**
-1. **Sem guarda de rota.** Qualquer sessão abre `/professor/*` e `/coordenador/*`; o RLS impede dados, mas a UX quebra (listas vazias, botões que falham por permissão). Falta um `ProtectedRoute`/layout por papel.
-2. **Cadastro público.** O signup está **desabilitado** no projeto Supabase (quem cria contas são as Edge Functions) e a aba "Criar Conta" foi removida da tela de login.
+
+1. `classes.course` (texto) está marcado como deprecado, mas ainda é escrito por Turmas e lido por MinhasNotas/MinhaFrequencia. Migre as leituras para o join com `courses` e remova a coluna.
 
 **Média**
-3. `classes.course` (texto) está marcado como deprecado, mas ainda é escrito por Turmas e lido por MinhasNotas/MinhaFrequencia. Migre as leituras para o join com `courses` e remova a coluna.
-4. `/dashboard` ainda anuncia funcionalidades genéricas e permite navegar para qualquer área. Pode virar um redirect para `homeForUser`.
-5. **Histórico de notas faz N+1 consultas** (uma por nota, buscando aluno, turma e matéria) e limita a 50 registros. Um `select` com joins resolveria. React Query está instalado e não é usado — padronizar cache/estado ajudaria as telas que encadeiam muitas consultas.
-6. Limiares de aprovação (50) e de ausência (10/15/20) estão espalhados em componentes; centralizar em `src/lib`.
+2. `/dashboard` ainda anuncia funcionalidades genéricas e permite navegar para qualquer área. Pode virar um redirect para `homeForUser`.
+3. **Histórico de notas faz N+1 consultas** (uma por nota, buscando aluno, turma e matéria) e limita a 50 registros. Um `select` com joins resolveria. React Query está instalado e não é usado — padronizar cache/estado ajudaria as telas que encadeiam muitas consultas.
+4. Limiares de aprovação (50) e de ausência (10/15/20) estão espalhados em componentes; centralizar em `src/lib`.
 
 **Baixa**
-7. Dependências de scaffolding sem uso direto (recharts, react-hook-form, date-fns, embla, vaul etc.) aumentam o install; podem ser removidas com os componentes shadcn correspondentes.
-8. Não há testes automatizados de UI nem CI; existem `npm run lint` e `npm run db:test` (schema/RLS). O lint ainda acusa `no-explicit-any` em páginas antigas.
+5. Dependências de scaffolding sem uso direto (recharts, react-hook-form, date-fns, embla, vaul etc.) aumentam o install; podem ser removidas com os componentes shadcn correspondentes.
+6. Não há testes automatizados de UI nem CI; existem `npm run lint` e `npm run db:test` (schema/RLS). O lint ainda acusa `no-explicit-any` em páginas antigas.
 
 ---
 
 ## Próximos passos sugeridos
 
-1. Criar `ProtectedRoute` + layouts por perfil e transformar `/dashboard` em redirect.
+1. Transformar `/dashboard` em redirect para `homeForUser`.
 2. Remover `classes.course` e ajustar as telas do aluno para usar `courses`.
 3. Padronizar acesso a dados (React Query) e constantes de negócio.
 4. Adicionar testes de regras (média, frequência, fechamento de semestre) e um workflow de lint/build.

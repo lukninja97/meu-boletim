@@ -10,11 +10,11 @@ const items = [
   { path: "/coordenador/professores", title: "Professores", desc: "Cadastre professores com senha de primeiro acesso", icon: UserPlus },
   { path: "/professor/cursos", title: "Cursos", desc: "Cadastre cursos, semestres e grade", icon: GraduationCap },
   { path: "/professor/materias", title: "Matérias", desc: "Cadastre matérias e carga horária", icon: BookOpen },
-  { path: "/professor/turmas", title: "Turmas", desc: "Visualizar turmas", icon: Users },
-  { path: "/professor/alunos", title: "Alunos", desc: "Visualizar alunos", icon: UserPlus },
+  { path: "/professor/turmas", title: "Turmas", desc: "Criar turmas, matricular alunos e vincular matérias", icon: Users },
+  { path: "/professor/alunos", title: "Alunos", desc: "Cadastrar e gerenciar alunos", icon: UserPlus },
   { path: "/professor/notas", title: "Notas", desc: "Visualizar notas", icon: Award },
   { path: "/professor/presenca", title: "Presença", desc: "Visualizar frequência", icon: ClipboardList },
-  { path: "/professor/horarios", title: "Horário", desc: "Visualizar horários", icon: Clock },
+  { path: "/professor/horarios", title: "Horário", desc: "Montar e alterar a grade de horários", icon: Clock },
 ];
 
 const CoordenadorDashboard = () => {
