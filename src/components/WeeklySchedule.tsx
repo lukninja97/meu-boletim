@@ -110,6 +110,7 @@ const WeeklySchedule = ({
                       <button
                         key={`${className}-${block.orderIndex}-${block.subjectCode}-${index}`}
                         type="button"
+                        title={block.subjectName}
                         onClick={onBlockClick ? () => onBlockClick(block) : undefined}
                         tabIndex={onBlockClick ? 0 : -1}
                         className={cn(
@@ -123,15 +124,16 @@ const WeeklySchedule = ({
                             <span className="shrink-0 rounded bg-background px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
                               {block.orderIndex}º
                             </span>
-                            <span className="truncate text-sm font-semibold">{block.subjectCode}</span>
+                            <span className="truncate text-base font-bold tracking-wide">
+                              {block.subjectCode}
+                            </span>
                           </span>
-                          <span className="shrink-0 text-[11px] text-muted-foreground">
+                          <span className="shrink-0 rounded-md bg-primary/10 px-2 py-0.5 text-sm font-bold text-primary">
                             {block.lessonsCount} aula{block.lessonsCount === 1 ? "" : "s"}
                           </span>
                         </div>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{block.subjectName}</p>
                         {showTeacher && (
-                          <p className="truncate text-[11px] text-muted-foreground">
+                          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
                             {block.teacherName ?? "Sem professor"}
                           </p>
                         )}
