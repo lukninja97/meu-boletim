@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { ArrowLeft, Plus, Trash2, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
+import { useRoles } from "@/hooks/use-roles";
 
 interface Student {
   id: string;
@@ -19,6 +20,7 @@ interface Student {
 
 const Alunos = () => {
   const navigate = useNavigate();
+  const { home } = useRoles();
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -195,7 +197,7 @@ const Alunos = () => {
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4">
-          <Button variant="ghost" onClick={() => navigate(-1)} className="mb-2">
+          <Button variant="ghost" onClick={() => navigate(home)} className="mb-2">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Voltar
           </Button>

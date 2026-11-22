@@ -12,6 +12,7 @@ import { ArrowLeft, Plus, Trash2, Users, BookOpen, Lock, CheckCircle2, XCircle, 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
+import { useRoles } from "@/hooks/use-roles";
 import { checkSemester, closeSemester, subjectReady, type SubjectCheck } from "@/lib/semester";
 
 interface Class {
@@ -41,6 +42,7 @@ interface Enrollment {
 
 const Turmas = () => {
   const navigate = useNavigate();
+  const { home } = useRoles();
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -486,7 +488,7 @@ const Turmas = () => {
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4">
-          <Button variant="ghost" onClick={() => navigate(-1)} className="mb-2">
+          <Button variant="ghost" onClick={() => navigate(home)} className="mb-2">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Voltar
           </Button>

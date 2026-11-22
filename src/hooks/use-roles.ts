@@ -38,5 +38,13 @@ export function useRoles() {
     isCoordenador: roles.includes("coordenador"),
     isProfessor: roles.includes("professor"),
     isAluno: roles.includes("aluno"),
+    /** Página inicial do papel (mesma prioridade de src/lib/roles.ts). */
+    home: roles.includes("coordenador")
+      ? "/coordenador"
+      : roles.includes("professor")
+        ? "/professor"
+        : roles.includes("aluno")
+          ? "/aluno"
+          : "/auth",
   };
 }

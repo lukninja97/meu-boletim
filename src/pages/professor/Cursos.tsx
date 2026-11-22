@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useRoles } from "@/hooks/use-roles";
 
 interface Course { id: string; name: string; code: string; total_semesters: number }
 interface Subject { id: string; name: string; code: string }
@@ -21,6 +22,7 @@ const emptyForm = { name: "", code: "", total_semesters: 2 };
 
 const Cursos = () => {
   const navigate = useNavigate();
+  const { home } = useRoles();
   const [courses, setCourses] = useState<Course[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [links, setLinks] = useState<CourseSubject[]>([]);
@@ -101,7 +103,7 @@ const Cursos = () => {
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4">
-          <Button variant="ghost" onClick={() => navigate(-1)} className="mb-2">
+          <Button variant="ghost" onClick={() => navigate(home)} className="mb-2">
             <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
           </Button>
           <h1 className="text-2xl font-bold text-foreground">Gerenciar Cursos</h1>

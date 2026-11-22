@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ArrowLeft, Plus, Trash2, Pencil } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useRoles } from "@/hooks/use-roles";
 import { lessonsFromHours } from "@/lib/workload";
 
 interface Subject {
@@ -23,6 +24,7 @@ interface Subject {
 
 const Materias = () => {
   const navigate = useNavigate();
+  const { home } = useRoles();
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -129,7 +131,7 @@ const Materias = () => {
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4">
-          <Button variant="ghost" onClick={() => navigate(-1)} className="mb-2">
+          <Button variant="ghost" onClick={() => navigate(home)} className="mb-2">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Voltar
           </Button>
