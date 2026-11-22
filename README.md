@@ -91,6 +91,7 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 
 - **Alunos** (`/professor/alunos`): cadastrar aluno (nome, e-mail, senha), importar em lote por CSV/Excel (`nome`, `email`, `senha`) e excluir contas de alunos.
 - **Turmas** (`/professor/turmas`): criar turma a partir de um curso/semestre (as matérias da grade entram automaticamente), definir cidade/ano, matricular e remover alunos, vincular/desvincular matérias e escolher o professor responsável por cada uma, editar dados da turma. Mostra o status dos semestres, a checagem de pendências e o botão de **fechar semestre**.
+- **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis e o horário da turma, com atalho para editá-lo.
 - **Horários** (`/professor/horarios`): por turma e dia da semana, montar a ordem dos blocos de aula (matéria + quantidade de aulas, reordenáveis).
 - **Presença** (`/professor/presenca`): a chamada é montada a partir do horário do dia selecionado; as faltas são lançadas por bloco, com atalhos para "presente o dia todo", "falta o dia todo", "chegou atrasado" e "saiu mais cedo".
 - **Notas** (`/professor/notas`): lançar notas em lote por turma + matéria + tipo de avaliação (`prova`, `trabalho`, `participacao`, `projeto`) + data, com observações; consultar as últimas notas registradas.
@@ -130,6 +131,7 @@ usuário. A autorização dos dados continua no RLS.
 | `/professor` | Painel do professor | professor |
 | `/professor/alunos` | Alunos (CRUD + importação) | professor e coordenador |
 | `/professor/turmas` | Turmas, matrículas, matérias, fechamento | professor e coordenador |
+| `/professor/turmas/:id` | Detalhes da turma: progresso, professores e horário | professor e coordenador |
 | `/professor/horarios` | Grade de horários por dia | professor e coordenador |
 | `/professor/presenca` | Chamada | professor (coordenador só visualiza) |
 | `/professor/notas` | Lançamento de notas | professor (coordenador só visualiza) |
@@ -257,7 +259,7 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
 - `total_lessons = round(workload_hours * 60 / 45)` — cada aula tem **45 minutos** (`src/lib/workload.ts`).
 
 **Frequência**
-- Percentual de ausência = `faltas / (total_lessons da matéria, se definido, senão aulas dadas)`.
+- Percentual de ausência = `faltas / aulas dadas na matéria` (chamadas registradas). Usar a carga total distorcia o número no começo do semestre.
 - Registro é agregado por dia e matéria (somatório dos blocos do horário). `status` é texto livre: `presente`, `parcial`, `falta`, `atraso`, `saida_antecipada`.
 - Faixas de cor em `src/lib/absence.ts`: < 10% verde, 10–14% amarelo, 15–19% laranja, ≥ 20% vermelho.
 

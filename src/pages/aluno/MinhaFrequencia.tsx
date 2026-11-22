@@ -36,7 +36,7 @@ const MinhaFrequencia = () => {
     const subjIds = Array.from(new Set((links || []).map(l => l.subject_id)));
     const [{ data: att }, { data: subjects }] = await Promise.all([
       csIds.length ? supabase.from("attendance").select("class_subject_id, total_classes, missed_classes").eq("student_id", user.id).in("class_subject_id", csIds) : Promise.resolve({ data: [] as any[] }),
-      subjIds.length ? supabase.from("subjects").select("id, name, code, total_lessons").in("id", subjIds) : Promise.resolve({ data: [] as any[] }),
+      subjIds.length ? supabase.from("subjects").select("id, name, code").in("id", subjIds) : Promise.resolve({ data: [] as any[] }),
     ]);
     const subjMap: Record<string, any> = {};
     (subjects || []).forEach((s: any) => { subjMap[s.id] = s; });
@@ -50,7 +50,7 @@ const MinhaFrequencia = () => {
       classId: c.id, name: c.name, course: c.course ?? null, year: c.year, semester: c.semester,
       subjects: (links || []).filter(l => l.class_id === c.id).map(l => {
         const s = subjMap[l.subject_id]; const a = agg[l.id] || { missed: 0, given: 0 };
-        return { subjectId: l.subject_id, name: s?.name || "-", code: s?.code || "-", pct: absencePercent(a.missed, s?.total_lessons ?? null, a.given) };
+        return { subjectId: l.subject_id, name: s?.name || "-", code: s?.code || "-", pct: absencePercent(a.missed, a.given) };
       }).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
     })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")));
     setLoading(false);
