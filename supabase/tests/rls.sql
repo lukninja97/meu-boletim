@@ -48,9 +48,9 @@ insert into public.enrollments (student_id, class_id) values
   ('11111111-1111-1111-1111-111111111111', '55555555-5555-5555-5555-555555555555'),
   ('22222222-2222-2222-2222-222222222222', '55555555-5555-5555-5555-555555555555');
 
-insert into public.grades (student_id, class_subject_id, grade_value, grade_type, grade_date) values
-  ('11111111-1111-1111-1111-111111111111', '88888888-8888-8888-8888-888888888888', 85, 'prova', '2026-03-10'),
-  ('22222222-2222-2222-2222-222222222222', '88888888-8888-8888-8888-888888888888', 70, 'prova', '2026-03-10');
+insert into public.grades (student_id, class_subject_id, grade_value) values
+  ('11111111-1111-1111-1111-111111111111', '88888888-8888-8888-8888-888888888888', 85),
+  ('22222222-2222-2222-2222-222222222222', '88888888-8888-8888-8888-888888888888', 70);
 
 insert into public.class_semesters (class_id, semester_number, status) values
   ('55555555-5555-5555-5555-555555555555', 1, 'ativo');
@@ -88,9 +88,9 @@ select public.test_assert(
 do $$
 begin
   begin
-    insert into public.grades (student_id, class_subject_id, grade_value, grade_type, grade_date)
+    insert into public.grades (student_id, class_subject_id, grade_value)
     values ('11111111-1111-1111-1111-111111111111',
-            '88888888-8888-8888-8888-888888888888', 100, 'prova', '2026-04-01');
+            '88888888-8888-8888-8888-888888888888', 100);
     raise exception 'FALHOU: aluno conseguiu inserir nota';
   exception when insufficient_privilege then
     null;
@@ -127,10 +127,10 @@ select public.test_assert(
   'professor deveria ver todos os perfis'
 );
 
--- pode lançar nota
-insert into public.grades (student_id, class_subject_id, grade_value, grade_type, grade_date)
-values ('11111111-1111-1111-1111-111111111111',
-        '88888888-8888-8888-8888-888888888888', 90, 'trabalho', '2026-04-02');
+-- pode lançar/atualizar nota (uma por aluno e matéria)
+update public.grades set grade_value = 90
+where student_id = '11111111-1111-1111-1111-111111111111'
+  and class_subject_id = '88888888-8888-8888-8888-888888888888';
 
 -- NÃO pode atribuir papéis (correção da escalada de privilégio)
 do $$

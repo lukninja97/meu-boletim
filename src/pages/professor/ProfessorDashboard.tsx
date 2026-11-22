@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { User } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { BookOpen, Users, GraduationCap, ClipboardList, LogOut, UserPlus, Clock } from "lucide-react";
+import { BookOpen, Users, ClipboardList, LogOut, UserPlus, Clock } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 const ProfessorDashboard = () => {
@@ -85,26 +85,15 @@ const ProfessorDashboard = () => {
                 <Users className="h-5 w-5 text-primary" />
                 Turmas
               </CardTitle>
-              <CardDescription>Gerenciar turmas e matrículas</CardDescription>
+              <CardDescription>Turmas, notas e frequência</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-muted-foreground">Cadastre e gerencie suas turmas</p>
+              <p className="text-sm text-muted-foreground">
+                Abra a turma para ver detalhes, lançar notas e acompanhar a frequência
+              </p>
             </CardContent>
           </Card>
 
-
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate("/professor/notas")}>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <GraduationCap className="h-5 w-5 text-accent" />
-                Notas
-              </CardTitle>
-              <CardDescription>Lançar e consultar notas</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">Registre as notas dos alunos</p>
-            </CardContent>
-          </Card>
 
           <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => navigate("/professor/presenca")}>
             <CardHeader>

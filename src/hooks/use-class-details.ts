@@ -46,13 +46,27 @@ export interface ScheduleBlock {
   teacherName: string | null;
 }
 
+export interface StudentGrade {
+  value: number;
+  observations: string | null;
+}
+
+export interface StudentDetails {
+  id: string;
+  fullName: string;
+  /** Faltas por vínculo turma/matéria. */
+  missed: Record<string, number>;
+  /** Nota única por vínculo turma/matéria. */
+  grades: Record<string, StudentGrade>;
+}
+
 export interface ClassDetails {
   classInfo: ClassInfo;
   course: CourseInfo | null;
   semesters: SemesterInfo[];
   subjects: SubjectProgress[];
   schedule: ScheduleBlock[];
-  studentsCount: number;
+  students: StudentDetails[];
   meId: string | null;
   totals: {
     taught: number;
@@ -63,13 +77,15 @@ export interface ClassDetails {
 
 interface AttendanceRow {
   class_subject_id: string;
+  student_id: string;
   attendance_date: string;
   total_classes: number;
+  missed_classes: number | null;
 }
 
 /**
  * Carrega tudo o que a tela de detalhes da turma mostra, no semestre ativo:
- * matérias/professores, aulas dadas (via chamada), horário e alunos.
+ * matérias/professores, aulas dadas (via chamada), horário, alunos e notas.
  */
 export function useClassDetails(classId: string | undefined) {
   const [data, setData] = useState<ClassDetails | null>(null);
@@ -102,7 +118,7 @@ export function useClassDetails(classId: string | undefined) {
         return;
       }
 
-      const [courseRes, semestersRes, linksRes, scheduleRes, countRes, authRes] = await Promise.all([
+      const [courseRes, semestersRes, linksRes, scheduleRes, enrollRes, authRes] = await Promise.all([
         cls.course_id
           ? supabase.from("courses").select("name, code, total_semesters").eq("id", cls.course_id).maybeSingle()
           : Promise.resolve({ data: null, error: null }),
@@ -125,18 +141,19 @@ export function useClassDetails(classId: string | undefined) {
           .order("order_index"),
         supabase
           .from("enrollments")
-          .select("id", { count: "exact", head: true })
+          .select("student_id")
           .eq("class_id", cls.id)
           .eq("status", "active"),
         supabase.auth.getUser(),
       ]);
 
       const firstError =
-        courseRes.error || semestersRes.error || linksRes.error || scheduleRes.error || countRes.error;
+        courseRes.error || semestersRes.error || linksRes.error || scheduleRes.error || enrollRes.error;
       if (firstError) throw firstError;
 
       const links = linksRes.data ?? [];
       const scheduleRows = scheduleRes.data ?? [];
+      const studentIds = (enrollRes.data ?? []).map((e) => e.student_id);
 
       // Uma matéria pode estar no horário sem estar no vínculo ativo; buscamos
       // as duas origens para nunca exibir "?" no quadro.
@@ -148,7 +165,7 @@ export function useClassDetails(classId: string | undefined) {
       );
       const classSubjectIds = links.map((l) => l.id);
 
-      const [subjectsRes, teachersRes, attendanceRes] = await Promise.all([
+      const [subjectsRes, teachersRes, attendanceRes, studentsRes, gradesRes] = await Promise.all([
         subjectIds.length
           ? supabase.from("subjects").select("id, code, name, total_lessons").in("id", subjectIds)
           : Promise.resolve({ data: [], error: null }),
@@ -158,23 +175,49 @@ export function useClassDetails(classId: string | undefined) {
         classSubjectIds.length
           ? supabase
               .from("attendance")
-              .select("class_subject_id, attendance_date, total_classes")
+              .select("class_subject_id, student_id, attendance_date, total_classes, missed_classes")
+              .in("class_subject_id", classSubjectIds)
+          : Promise.resolve({ data: [], error: null }),
+        studentIds.length
+          ? supabase.from("profiles").select("id, full_name").in("id", studentIds)
+          : Promise.resolve({ data: [], error: null }),
+        classSubjectIds.length
+          ? supabase
+              .from("grades")
+              .select("student_id, class_subject_id, grade_value, observations")
               .in("class_subject_id", classSubjectIds)
           : Promise.resolve({ data: [], error: null }),
       ]);
 
-      const secondError = subjectsRes.error || teachersRes.error || attendanceRes.error;
+      const secondError =
+        subjectsRes.error || teachersRes.error || attendanceRes.error || studentsRes.error || gradesRes.error;
       if (secondError) throw secondError;
 
       const subjectById = new Map((subjectsRes.data ?? []).map((s) => [s.id, s]));
       const teacherById = new Map((teachersRes.data ?? []).map((p) => [p.id, p]));
       const linkBySubject = new Map(links.map((l) => [l.subject_id, l]));
 
+      const attendanceRows = (attendanceRes.data ?? []) as AttendanceRow[];
       const attendanceByLink = new Map<string, AttendanceRow[]>();
-      ((attendanceRes.data ?? []) as AttendanceRow[]).forEach((row) => {
+      const missedByStudent = new Map<string, Record<string, number>>();
+      attendanceRows.forEach((row) => {
         const list = attendanceByLink.get(row.class_subject_id) ?? [];
         list.push(row);
         attendanceByLink.set(row.class_subject_id, list);
+
+        const missed = missedByStudent.get(row.student_id) ?? {};
+        missed[row.class_subject_id] = (missed[row.class_subject_id] ?? 0) + (row.missed_classes ?? 0);
+        missedByStudent.set(row.student_id, missed);
+      });
+
+      const gradesByStudent = new Map<string, Record<string, StudentGrade>>();
+      (gradesRes.data ?? []).forEach((row) => {
+        const grades = gradesByStudent.get(row.student_id) ?? {};
+        grades[row.class_subject_id] = {
+          value: Number(row.grade_value),
+          observations: row.observations,
+        };
+        gradesByStudent.set(row.student_id, grades);
       });
 
       const subjects: SubjectProgress[] = links
@@ -209,6 +252,15 @@ export function useClassDetails(classId: string | undefined) {
         };
       });
 
+      const students: StudentDetails[] = (studentsRes.data ?? [])
+        .map((profile) => ({
+          id: profile.id,
+          fullName: profile.full_name,
+          missed: missedByStudent.get(profile.id) ?? {},
+          grades: gradesByStudent.get(profile.id) ?? {},
+        }))
+        .sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR"));
+
       const totals = subjects.reduce(
         (acc, subject) => {
           acc.taught += subject.taughtLessons;
@@ -242,7 +294,7 @@ export function useClassDetails(classId: string | undefined) {
         })),
         subjects,
         schedule,
-        studentsCount: countRes.count ?? 0,
+        students,
         meId: authRes.data.user?.id ?? null,
         totals: {
           ...totals,

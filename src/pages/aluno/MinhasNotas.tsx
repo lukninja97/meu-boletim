@@ -30,8 +30,7 @@ interface SubjectGrade {
   subjectId: string;
   subjectName: string;
   subjectCode: string;
-  average: number | null;
-  count: number;
+  grade: number | null;
 }
 
 interface TurmaGrades {
@@ -109,9 +108,9 @@ const MinhasNotas = () => {
     }, {} as { [key: string]: SubjectInfo });
 
     const gradesByClassSubject = (gradesData || []).reduce((acc, g) => {
-      (acc[g.class_subject_id] ||= []).push(g.grade_value);
+      acc[g.class_subject_id] = g.grade_value;
       return acc;
-    }, {} as { [key: string]: number[] });
+    }, {} as { [key: string]: number });
 
     const turmaCards = (classesData || [])
       .map((cls: ClassInfo) => {
@@ -119,15 +118,11 @@ const MinhasNotas = () => {
         const subjects: SubjectGrade[] = links
           .map(cs => {
             const info = subjectsMap[cs.subject_id];
-            const values = gradesByClassSubject[cs.id] || [];
-            const average =
-              values.length > 0 ? Math.round(values.reduce((sum, v) => sum + v, 0) / values.length) : null;
             return {
               subjectId: cs.subject_id,
               subjectName: info?.name || "-",
               subjectCode: info?.code || "-",
-              average,
-              count: values.length,
+              grade: gradesByClassSubject[cs.id] ?? null,
             };
           })
           .sort((a, b) => a.subjectName.localeCompare(b.subjectName, "pt-BR"));
@@ -222,15 +217,15 @@ const MinhasNotas = () => {
                           </span>
                           <span className="text-xs text-muted-foreground">{subject.subjectCode}</span>
                         </span>
-                        {subject.average === null ? (
+                        {subject.grade === null ? (
                           <span className="shrink-0 text-sm text-muted-foreground">Sem nota</span>
                         ) : (
                           <span
                             className={`inline-flex min-w-12 justify-center rounded-lg px-3 py-1 text-base font-bold ${gradeTone(
-                              subject.average
+                              subject.grade
                             )}`}
                           >
-                            {subject.average}
+                            {Math.round(subject.grade)}
                           </span>
                         )}
                       </li>

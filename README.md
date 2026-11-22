@@ -91,16 +91,16 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 
 - **Alunos** (`/professor/alunos`): cadastrar aluno (nome, e-mail, senha), importar em lote por CSV/Excel (`nome`, `email`, `senha`) e excluir contas de alunos.
 - **Turmas** (`/professor/turmas`): criar turma a partir de um curso/semestre (as matérias da grade entram automaticamente), definir cidade/ano, matricular e remover alunos, vincular/desvincular matérias e escolher o professor responsável por cada uma, editar dados da turma. Mostra o status dos semestres, a checagem de pendências e o botão de **fechar semestre**.
-- **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis e o horário da turma, com atalho para editá-lo.
+- **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis, horário da turma e a aba **Alunos e notas** — matriz aluno × matéria com nota única por matéria e percentual de falta, editável apenas nas matérias do professor logado.
 - **Horários** (`/professor/horarios`): por turma e dia da semana, montar a ordem dos blocos de aula (matéria + quantidade de aulas, reordenáveis).
 - **Presença** (`/professor/presenca`): a chamada é montada a partir do horário do dia selecionado; as faltas são lançadas por bloco, com atalhos para "presente o dia todo", "falta o dia todo", "chegou atrasado" e "saiu mais cedo".
-- **Notas** (`/professor/notas`): lançar notas em lote por turma + matéria + tipo de avaliação (`prova`, `trabalho`, `participacao`, `projeto`) + data, com observações; consultar as últimas notas registradas.
+- **Notas**: lançadas dentro dos detalhes da turma, na aba **Alunos e notas** (uma nota por matéria, sem tipo de avaliação nem data). O atalho antigo `/professor/notas` redireciona para a lista de turmas.
 - **Cursos/Matérias**: as telas são exclusivas do coordenador (a rota exige o papel; o dashboard do professor não expõe esses atalhos).
 
 ### Aluno (`/aluno`)
 
 - **Minhas turmas**: turmas em que está matriculado, ano, semestre, data de matrícula e status.
-- **Minhas notas**: média por matéria em cada turma (média aritmética simples, arredondada); destaque verde a partir de 50.
+- **Minhas notas**: nota única por matéria em cada turma; destaque verde a partir de 50.
 - **Minha frequência**: percentual de ausência por matéria, com faixas de cor (verde < 10%, amarelo 10–14%, laranja 15–19%, vermelho ≥ 20%).
 
 ### Primeiro acesso
@@ -131,10 +131,10 @@ usuário. A autorização dos dados continua no RLS.
 | `/professor` | Painel do professor | professor |
 | `/professor/alunos` | Alunos (CRUD + importação) | professor e coordenador |
 | `/professor/turmas` | Turmas, matrículas, matérias, fechamento | professor e coordenador |
-| `/professor/turmas/:id` | Detalhes da turma: progresso, professores e horário | professor e coordenador |
+| `/professor/turmas/:id` | Detalhes da turma: progresso, professores, horário e notas | professor e coordenador |
 | `/professor/horarios` | Grade de horários por dia | professor e coordenador |
 | `/professor/presenca` | Chamada | professor (coordenador só visualiza) |
-| `/professor/notas` | Lançamento de notas | professor (coordenador só visualiza) |
+| `/professor/notas` | Redireciona para `/professor/turmas` (notas agora ficam nos detalhes) | professor e coordenador |
 | `/professor/cursos` | Cursos e grade curricular | coordenador |
 | `/professor/materias` | Matérias e carga horária | coordenador |
 | `/aluno` | Painel do aluno | aluno |
@@ -143,7 +143,8 @@ usuário. A autorização dos dados continua no RLS.
 | `/aluno/frequencia` | Minha frequência | aluno |
 | `*` | 404 | público |
 
-Não há componente de rota protegida: cada página verifica a sessão (e, em alguns casos, o papel) por conta própria. A proteção de dados efetiva vem do RLS.
+As rotas internas usam o mesmo `ProtectedRoute`: exige sessão, desvia senha
+provisória e confere o papel. A proteção de dados efetiva continua no RLS.
 
 ---
 
@@ -170,7 +171,7 @@ meu-boletim/
 │       ├── Auth.tsx, PrimeiroAcesso.tsx, ResetPassword.tsx, Dashboard.tsx, Index.tsx
 │       ├── coordenador/            # Painel + Professores
 │       ├── professor/              # Painel, Alunos, Turmas, Cursos, Matérias,
-│       │                           # Horários, Presença, Notas
+│       │                           # Horários, Presença, Detalhes da turma
 │       └── aluno/                  # Painel, MinhasTurmas, MinhasNotas, MinhaFrequencia
 ├── supabase/
 │   ├── config.toml                 # project_id local e verify_jwt das funções
@@ -208,7 +209,7 @@ Todas as tabelas ficam em `public` e usam UUID como PK.
 | `class_semesters` | `class_id`, `semester_number`, `status` (`pendente/ativo/concluido`), `closed_at` | Progresso do curso dentro da turma (um ativo por turma) |
 | `class_subjects` | `class_id`, `subject_id`, `semester_number`, `teacher_id` | Vínculo turma ↔ matéria (e professor responsável) |
 | `enrollments` | `student_id`, `class_id`, `status` (`active/inactive/completed`) | Matrículas |
-| `grades` | `student_id`, `class_subject_id`, `grade_value` (0–100), `grade_type`, `grade_date`, `observations` | Notas |
+| `grades` | `student_id`, `class_subject_id`, `grade_value` (0–100), `observations` | Notas (uma por matéria) |
 | `attendance` | `student_id`, `class_subject_id`, `attendance_date`, `total_classes`, `missed_classes`, `present`, `status` | Frequência por dia/matéria |
 | `class_schedules` | `class_id`, `subject_id`, `day_of_week` (1–6), `lessons_count` (0–20), `order_index` | Blocos de aula por dia |
 
@@ -225,7 +226,7 @@ classes 1─N class_schedules   N─1 subjects
 user_roles N─1 profiles
 ```
 
-Índices úteis já criados: `user_id` de papéis, `student_id`/`class_id` de matrículas, `student_id` de notas e frequência, `class_id` de `class_subjects`, `class_schedules(class_id, day_of_week, order_index)`, além de índices únicos para notas (`student_id, class_subject_id, grade_type, grade_date`) e frequência (`student_id, class_subject_id, attendance_date`).
+Índices úteis já criados: `user_id` de papéis, `student_id`/`class_id` de matrículas, `student_id` de notas e frequência, `class_id` de `class_subjects`, `class_schedules(class_id, day_of_week, order_index)`, além de índices únicos para notas (`student_id, class_subject_id`) e frequência (`student_id, class_subject_id, attendance_date`).
 
 ### RLS (resumo)
 
@@ -251,9 +252,10 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
 
 **Notas**
 - Escala **0 a 100** (a escala original 0–10 foi substituída).
-- Tipos aceitos: `prova`, `trabalho`, `participacao`, `final`, `projeto`.
-- Chave de unicidade: aluno + vínculo turma/matéria + tipo + data — o lançamento é um *upsert*.
-- Na visão do aluno a média é a média aritmética simples das notas da matéria, arredondada; **≥ 50** aparece em verde, abaixo em vermelho.
+- **Uma nota por matéria**: chave de unicidade `(student_id, class_subject_id)`, sem tipo de avaliação nem data — o lançamento é um *upsert*.
+- Cada semestre tem seu próprio `class_subject`, então fechar o semestre abre espaço para novas notas sem sobrescrever as anteriores.
+- Na matriz de notas o professor edita apenas as próprias matérias; as demais aparecem somente leitura. Coordenador consulta tudo. (O RLS ainda permite escrita a qualquer professor — endurecer é um próximo passo.)
+- Na visão do aluno a nota é exibida diretamente; **≥ 50** aparece em verde, abaixo em vermelho.
 
 **Carga horária**
 - `total_lessons = round(workload_hours * 60 / 45)` — cada aula tem **45 minutos** (`src/lib/workload.ts`).
@@ -367,7 +369,7 @@ projeto está em [`MIGRACAO.md`](./MIGRACAO.md).
 
 **Média**
 2. `/dashboard` ainda anuncia funcionalidades genéricas e permite navegar para qualquer área. Pode virar um redirect para `homeForUser`.
-3. **Histórico de notas faz N+1 consultas** (uma por nota, buscando aluno, turma e matéria) e limita a 50 registros. Um `select` com joins resolveria. React Query está instalado e não é usado — padronizar cache/estado ajudaria as telas que encadeiam muitas consultas.
+3. **RLS de notas ainda é permissivo**: qualquer professor pode escrever em qualquer matéria. A UI já limita às próprias matérias; falta endurecer a policy (por `class_subjects.teacher_id = auth.uid()`). React Query está instalado e não é usado — padronizar cache/estado ajudaria as telas que encadeiam muitas consultas.
 4. Limiares de aprovação (50) e de ausência (10/15/20) estão espalhados em componentes; centralizar em `src/lib`.
 
 **Baixa**

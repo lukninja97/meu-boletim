@@ -5,8 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import WeeklySchedule, { type WeeklyScheduleBlock } from "@/components/WeeklySchedule";
+import GradesMatrix from "@/components/GradesMatrix";
 import { useClassDetails, type SubjectProgress } from "@/hooks/use-class-details";
+import { useRoles } from "@/hooks/use-roles";
 
 const progressPercent = (taught: number, required: number | null) =>
   required && required > 0 ? Math.round((taught / required) * 100) : null;
@@ -36,9 +39,10 @@ const semesterBadge = (status: string | undefined, allDone: boolean) => {
 const TurmaDetalhes = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const { data, loading, error } = useClassDetails(id);
+  const { data, loading, error, reload } = useClassDetails(id);
+  const { isProfessor } = useRoles();
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <p className="text-muted-foreground">Carregando...</p>
@@ -64,12 +68,17 @@ const TurmaDetalhes = () => {
     );
   }
 
-  const { classInfo, course, semesters, subjects, schedule, studentsCount, meId, totals } = data;
+  const { classInfo, course, semesters, subjects, schedule, students, meId, totals } = data;
   const currentSemester = semesters.find((s) => s.semesterNumber === classInfo.semester);
   const allDone = semesters.length > 0 && semesters.every((s) => s.status === "concluido");
   const totalSemesters = course?.totalSemesters ?? semesters.length;
   const courseLabel = course ? `${course.code} — ${course.name}` : classInfo.course ?? "Sem curso";
   const progressPct = totals.progressPct;
+  // Nesta fase a restrição é de UI: o professor edita apenas as próprias
+  // matérias e o coordenador apenas consulta. O RLS continua permissivo.
+  const editableSubjectIds = new Set(
+    isProfessor ? subjects.filter((s) => s.teacherId === meId).map((s) => s.classSubjectId) : []
+  );
   const scheduleBlocks: WeeklyScheduleBlock[] = schedule.map((block) => ({
     dayOfWeek: block.dayOfWeek,
     orderIndex: block.orderIndex,
@@ -96,7 +105,7 @@ const TurmaDetalhes = () => {
     },
     {
       title: "Alunos ativos",
-      value: String(studentsCount),
+      value: String(students.length),
       subtitle: "matriculados na turma",
       icon: Users,
       progress: null,
@@ -132,6 +141,13 @@ const TurmaDetalhes = () => {
       </header>
 
       <main className="container mx-auto space-y-6 px-4 py-8">
+        <Tabs defaultValue="resumo" className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="resumo">Resumo</TabsTrigger>
+            <TabsTrigger value="notas">Alunos e notas ({students.length})</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="resumo" className="space-y-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {summaryCards.map(({ title, value, subtitle, icon: Icon, progress }) => (
             <Card key={title}>
@@ -250,6 +266,27 @@ const TurmaDetalhes = () => {
             />
           </CardContent>
         </Card>
+          </TabsContent>
+
+          <TabsContent value="notas">
+            <Card>
+              <CardHeader>
+                <CardTitle>Alunos e notas</CardTitle>
+                <CardDescription>
+                  Uma nota por matéria, sem tipo de avaliação. A falta é por aluno e matéria.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <GradesMatrix
+                  subjects={subjects}
+                  students={students}
+                  editableSubjectIds={editableSubjectIds}
+                  onSaved={reload}
+                />
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </main>
     </div>
   );

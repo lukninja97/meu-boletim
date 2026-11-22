@@ -326,8 +326,6 @@ export type Database = {
         Row: {
           class_subject_id: string
           created_at: string | null
-          grade_date: string
-          grade_type: string
           grade_value: number
           id: string
           observations: string | null
@@ -337,8 +335,6 @@ export type Database = {
         Insert: {
           class_subject_id: string
           created_at?: string | null
-          grade_date: string
-          grade_type: string
           grade_value: number
           id?: string
           observations?: string | null
@@ -348,8 +344,6 @@ export type Database = {
         Update: {
           class_subject_id?: string
           created_at?: string | null
-          grade_date?: string
-          grade_type?: string
           grade_value?: number
           id?: string
           observations?: string | null

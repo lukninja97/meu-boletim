@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
@@ -13,7 +13,6 @@ import Turmas from "./pages/professor/Turmas";
 import TurmaDetalhes from "./pages/professor/TurmaDetalhes";
 import Cursos from "./pages/professor/Cursos";
 import Materias from "./pages/professor/Materias";
-import Notas from "./pages/professor/Notas";
 import Presenca from "./pages/professor/Presenca";
 import Horarios from "./pages/professor/Horarios";
 import CoordenadorDashboard from "./pages/coordenador/CoordenadorDashboard";
@@ -54,7 +53,8 @@ const App = () => (
           <Route path="/professor/alunos" element={<ProtectedRoute allow={["professor", "coordenador"]}><Alunos /></ProtectedRoute>} />
           <Route path="/professor/turmas" element={<ProtectedRoute allow={["professor", "coordenador"]}><Turmas /></ProtectedRoute>} />
           <Route path="/professor/turmas/:id" element={<ProtectedRoute allow={["professor", "coordenador"]}><TurmaDetalhes /></ProtectedRoute>} />
-          <Route path="/professor/notas" element={<ProtectedRoute allow={["professor", "coordenador"]}><Notas /></ProtectedRoute>} />
+          {/* Notas agora vivem nos detalhes da turma; mantém o link antigo funcionando */}
+          <Route path="/professor/notas" element={<Navigate to="/professor/turmas" replace />} />
           <Route path="/professor/presenca" element={<ProtectedRoute allow={["professor", "coordenador"]}><Presenca /></ProtectedRoute>} />
           <Route path="/professor/horarios" element={<ProtectedRoute allow={["professor", "coordenador"]}><Horarios /></ProtectedRoute>} />
 
