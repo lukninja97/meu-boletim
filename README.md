@@ -89,6 +89,7 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 
 ### Professor (`/professor`)
 
+- **Minha semana** (home): horário de segunda a sexta (sábado só quando existe bloco) das turmas em que leciona, com destaque nas próprias aulas e clique para abrir os detalhes da turma.
 - **Alunos** (`/professor/alunos`): cadastrar aluno (nome, e-mail, senha), importar em lote por CSV/Excel (`nome`, `email`, `senha`) e excluir contas de alunos.
 - **Turmas** (`/professor/turmas`): criar turma a partir de um curso/semestre (as matérias da grade entram automaticamente), definir cidade/ano, matricular e remover alunos, vincular/desvincular matérias e escolher o professor responsável por cada uma, editar dados da turma. Mostra o status dos semestres, a checagem de pendências e o botão de **fechar semestre**.
 - **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis, horário da turma e a aba **Alunos e notas** — matriz aluno × matéria com nota única por matéria e percentual de falta, editável apenas nas matérias do professor logado.

@@ -19,6 +19,7 @@ export interface WeeklyScheduleBlock {
   subjectName: string;
   teacherName?: string | null;
   className?: string;
+  classId?: string;
   highlight?: boolean;
 }
 
