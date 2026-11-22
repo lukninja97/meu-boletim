@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Plus, Trash2, Users, BookOpen, Lock, CheckCircle2, XCircle, Pencil } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Users, BookOpen, Lock, CheckCircle2, XCircle, Pencil, Eye } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
@@ -597,7 +597,15 @@ const Turmas = () => {
               <TableBody>
                 {classes.map((classItem) => (
                   <TableRow key={classItem.id}>
-                    <TableCell className="font-medium">{classItem.name}</TableCell>
+                    <TableCell className="font-medium">
+                      <button
+                        type="button"
+                        className="text-left hover:underline"
+                        onClick={() => navigate(`/professor/turmas/${classItem.id}`)}
+                      >
+                        {classItem.name}
+                      </button>
+                    </TableCell>
                     <TableCell>{courses.find((c) => c.id === classItem.course_id)?.code || classItem.course || "-"}</TableCell>
                     <TableCell>{classItem.city || "-"}</TableCell>
                     <TableCell>{classItem.year}</TableCell>
@@ -645,6 +653,14 @@ const Turmas = () => {
                       </Button>
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Ver detalhes da turma"
+                        onClick={() => navigate(`/professor/turmas/${classItem.id}`)}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"

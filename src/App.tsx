@@ -10,6 +10,7 @@ import NotFound from "./pages/NotFound";
 import ProfessorDashboard from "./pages/professor/ProfessorDashboard";
 import Alunos from "./pages/professor/Alunos";
 import Turmas from "./pages/professor/Turmas";
+import TurmaDetalhes from "./pages/professor/TurmaDetalhes";
 import Cursos from "./pages/professor/Cursos";
 import Materias from "./pages/professor/Materias";
 import Notas from "./pages/professor/Notas";
@@ -52,6 +53,7 @@ const App = () => (
           {/* Professor e coordenador */}
           <Route path="/professor/alunos" element={<ProtectedRoute allow={["professor", "coordenador"]}><Alunos /></ProtectedRoute>} />
           <Route path="/professor/turmas" element={<ProtectedRoute allow={["professor", "coordenador"]}><Turmas /></ProtectedRoute>} />
+          <Route path="/professor/turmas/:id" element={<ProtectedRoute allow={["professor", "coordenador"]}><TurmaDetalhes /></ProtectedRoute>} />
           <Route path="/professor/notas" element={<ProtectedRoute allow={["professor", "coordenador"]}><Notas /></ProtectedRoute>} />
           <Route path="/professor/presenca" element={<ProtectedRoute allow={["professor", "coordenador"]}><Presenca /></ProtectedRoute>} />
           <Route path="/professor/horarios" element={<ProtectedRoute allow={["professor", "coordenador"]}><Horarios /></ProtectedRoute>} />
