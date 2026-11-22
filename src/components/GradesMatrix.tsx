@@ -219,7 +219,8 @@ const GradesMatrix = ({ subjects, students, editableSubjectIds, onSaved }: Grade
         <Table className="min-w-max">
           <TableHeader>
             <TableRow>
-              <TableHead className="sticky left-0 z-20 min-w-[200px] bg-card">Aluno</TableHead>
+              <TableHead className="sticky left-0 z-20 w-12 bg-card text-center">Nº</TableHead>
+              <TableHead className="sticky left-12 z-20 min-w-[200px] bg-card">Aluno</TableHead>
               {subjects.map((subject) => (
                 <TableHead key={subject.classSubjectId} className="min-w-[130px] align-top">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -239,9 +240,12 @@ const GradesMatrix = ({ subjects, students, editableSubjectIds, onSaved }: Grade
             </TableRow>
           </TableHeader>
           <TableBody>
-            {students.map((student) => (
+            {students.map((student, index) => (
               <TableRow key={student.id}>
-                <TableCell className="sticky left-0 z-10 bg-background font-medium">
+                <TableCell className="sticky left-0 z-10 w-12 bg-background text-center text-sm text-muted-foreground">
+                  {index + 1}
+                </TableCell>
+                <TableCell className="sticky left-12 z-10 bg-background font-medium">
                   {student.fullName}
                 </TableCell>
                 {subjects.map((subject) => {
