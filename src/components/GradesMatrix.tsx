@@ -240,10 +240,10 @@ const GradesMatrix = ({ subjects, students, editableSubjectIds, onSaved }: Grade
             </TableRow>
           </TableHeader>
           <TableBody>
-            {students.map((student, index) => (
+            {students.map((student) => (
               <TableRow key={student.id}>
                 <TableCell className="sticky left-0 z-10 w-12 bg-background text-center text-sm text-muted-foreground">
-                  {index + 1}
+                  {student.rollNumber ?? "—"}
                 </TableCell>
                 <TableCell className="sticky left-12 z-10 bg-background font-medium">
                   {student.fullName}

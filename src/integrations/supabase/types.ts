@@ -295,6 +295,7 @@ export type Database = {
           class_id: string
           enrollment_date: string | null
           id: string
+          roll_number: number | null
           status: string | null
           student_id: string
         }
@@ -302,6 +303,7 @@ export type Database = {
           class_id: string
           enrollment_date?: string | null
           id?: string
+          roll_number?: number | null
           status?: string | null
           student_id: string
         }
@@ -309,6 +311,7 @@ export type Database = {
           class_id?: string
           enrollment_date?: string | null
           id?: string
+          roll_number?: number | null
           status?: string | null
           student_id?: string
         }

@@ -37,6 +37,7 @@ interface Student {
 interface Enrollment {
   id: string;
   student_id: string;
+  roll_number: number | null;
   profiles: Student;
 }
 
@@ -166,8 +167,19 @@ const Turmas = () => {
     }
 
     if (!error && created && newStudents.length > 0) {
+      const rollNumberByStudent = new Map(
+        newStudents
+          .map((sid) => ({ sid, name: allStudents.find((s) => s.id === sid)?.full_name ?? "" }))
+          .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+          .map((entry, index) => [entry.sid, index + 1] as const)
+      );
       const { error: enErr } = await supabase.from("enrollments").insert(
-        newStudents.map((sid) => ({ student_id: sid, class_id: created.id, status: "active" }))
+        newStudents.map((sid) => ({
+          student_id: sid,
+          class_id: created.id,
+          status: "active",
+          roll_number: rollNumberByStudent.get(sid) ?? null,
+        }))
       );
       if (enErr) toast({ title: "Erro ao matricular alunos", description: enErr.message, variant: "destructive" });
     }
@@ -350,7 +362,7 @@ const Turmas = () => {
     // Buscar alunos matriculados
     const { data: enrollments, error: enrollError } = await supabase
       .from("enrollments")
-      .select("id, student_id")
+      .select("id, student_id, roll_number")
       .eq("class_id", classId);
 
     if (enrollError) {
@@ -377,6 +389,12 @@ const Turmas = () => {
         };
       })
     );
+
+    enrolledWithProfiles.sort((a, b) => {
+      const ra = a.roll_number ?? Number.MAX_SAFE_INTEGER;
+      const rb = b.roll_number ?? Number.MAX_SAFE_INTEGER;
+      return ra - rb || a.profiles.full_name.localeCompare(b.profiles.full_name, "pt-BR");
+    });
 
     setEnrolledStudents(enrolledWithProfiles as Enrollment[]);
 
@@ -434,11 +452,15 @@ const Turmas = () => {
   const handleEnroll = async (studentId: string) => {
     if (!selectedClass) return;
 
-    const { error } = await supabase.from("enrollments").insert({
-      student_id: studentId,
-      class_id: selectedClass.id,
-      status: "active",
-    });
+    const { data: created, error } = await supabase
+      .from("enrollments")
+      .insert({
+        student_id: studentId,
+        class_id: selectedClass.id,
+        status: "active",
+      })
+      .select("roll_number")
+      .single();
 
     if (error) {
       toast({
@@ -449,6 +471,9 @@ const Turmas = () => {
     } else {
       toast({
         title: "Aluno matriculado com sucesso",
+        description: created?.roll_number
+          ? `Número de chamada: ${created.roll_number}.`
+          : undefined,
       });
       fetchEnrollmentData(selectedClass.id);
     }
@@ -755,7 +780,12 @@ const Turmas = () => {
                   ) : (
                     enrolledStudents.map((enrollment) => (
                       <div key={enrollment.id} className="flex items-center justify-between p-2 border rounded">
-                        <span className="text-sm">{enrollment.profiles.full_name}</span>
+                        <span className="flex min-w-0 items-center gap-2 text-sm">
+                          <span className="inline-flex w-7 shrink-0 justify-center rounded bg-muted px-1 py-0.5 text-xs font-semibold text-muted-foreground">
+                            {enrollment.roll_number ?? "—"}
+                          </span>
+                          <span className="truncate">{enrollment.profiles.full_name}</span>
+                        </span>
                         <Button
                           size="sm"
                           variant="destructive"

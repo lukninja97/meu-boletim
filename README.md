@@ -92,7 +92,7 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 - **Minha semana** (home): horário de segunda a sexta (sábado só quando existe bloco) das turmas em que leciona, com destaque nas próprias aulas e clique para abrir os detalhes da turma.
 - **Alunos** (`/professor/alunos`): cadastrar aluno (nome, e-mail, senha), importar em lote por CSV/Excel (`nome`, `email`, `senha`) e excluir contas de alunos.
 - **Turmas** (`/professor/turmas`): criar turma a partir de um curso/semestre (as matérias da grade entram automaticamente), definir cidade/ano, matricular e remover alunos, vincular/desvincular matérias e escolher o professor responsável por cada uma, editar dados da turma. Mostra o status dos semestres, a checagem de pendências e o botão de **fechar semestre**.
-- **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis, horário da turma e a aba **Alunos e notas** — matriz aluno × matéria com nota única por matéria e percentual de falta, editável apenas nas matérias do professor logado.
+- **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis, horário da turma e a aba **Alunos e notas** — matriz aluno × matéria com número de chamada fixo, nota única por matéria e percentual de falta, editável apenas nas matérias do professor logado.
 - **Horários** (`/professor/horarios`): por turma e dia da semana, montar a ordem dos blocos de aula (matéria + quantidade de aulas, reordenáveis).
 - **Presença** (`/professor/presenca`): a chamada é montada a partir do horário do dia selecionado; as faltas são lançadas por bloco, com atalhos para "presente o dia todo", "falta o dia todo", "chegou atrasado" e "saiu mais cedo".
 - **Notas**: lançadas dentro dos detalhes da turma, na aba **Alunos e notas** (uma nota por matéria, sem tipo de avaliação nem data). O atalho antigo `/professor/notas` redireciona para a lista de turmas.
@@ -209,7 +209,7 @@ Todas as tabelas ficam em `public` e usam UUID como PK.
 | `classes` | `name`, `year`, `semester` (1–12), `course_id`, `city`, `teacher_id`, `course` (legado) | Turmas |
 | `class_semesters` | `class_id`, `semester_number`, `status` (`pendente/ativo/concluido`), `closed_at` | Progresso do curso dentro da turma (um ativo por turma) |
 | `class_subjects` | `class_id`, `subject_id`, `semester_number`, `teacher_id` | Vínculo turma ↔ matéria (e professor responsável) |
-| `enrollments` | `student_id`, `class_id`, `status` (`active/inactive/completed`) | Matrículas |
+| `enrollments` | `student_id`, `class_id`, `status` (`active/inactive/completed`), `roll_number` | Matrículas |
 | `grades` | `student_id`, `class_subject_id`, `grade_value` (0–100), `observations` | Notas (uma por matéria) |
 | `attendance` | `student_id`, `class_subject_id`, `attendance_date`, `total_classes`, `missed_classes`, `present`, `status` | Frequência por dia/matéria |
 | `class_schedules` | `class_id`, `subject_id`, `day_of_week` (1–6), `lessons_count` (0–20), `order_index` | Blocos de aula por dia |
@@ -265,6 +265,11 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
 - Percentual de ausência = `faltas / aulas dadas na matéria` (chamadas registradas). Usar a carga total distorcia o número no começo do semestre.
 - Registro é agregado por dia e matéria (somatório dos blocos do horário). `status` é texto livre: `presente`, `parcial`, `falta`, `atraso`, `saida_antecipada`.
 - Faixas de cor em `src/lib/absence.ts`: < 10% verde, 10–14% amarelo, 15–19% laranja, ≥ 20% vermelho.
+
+**Número de chamada**
+- Fica gravado em `enrollments.roll_number`, vinculado à matrícula (turma + aluno), não à posição na tela.
+- A migração inicial preencheu por ordem alfabética dentro da turma; novas matrículas recebem `max(roll_number) + 1` via trigger `assign_enrollment_roll_number`.
+- Quando um aluno sai, os números dos demais **não mudam** (a sequência pode ficar com buracos, como em uma lista de chamada real). O índice único `(class_id, roll_number)` evita duplicidade.
 
 **Semestre**
 - Toda turma nasce no 1º semestre do curso; `class_semesters` é criado para todos os semestres do curso, com apenas um `ativo` por turma.

@@ -54,6 +54,8 @@ export interface StudentGrade {
 export interface StudentDetails {
   id: string;
   fullName: string;
+  /** Número de chamada fixo na matrícula (turma + aluno). */
+  rollNumber: number | null;
   /** Faltas por vínculo turma/matéria. */
   missed: Record<string, number>;
   /** Nota única por vínculo turma/matéria. */
@@ -141,7 +143,7 @@ export function useClassDetails(classId: string | undefined) {
           .order("order_index"),
         supabase
           .from("enrollments")
-          .select("student_id")
+          .select("student_id, roll_number")
           .eq("class_id", cls.id)
           .eq("status", "active"),
         supabase.auth.getUser(),
@@ -153,7 +155,9 @@ export function useClassDetails(classId: string | undefined) {
 
       const links = linksRes.data ?? [];
       const scheduleRows = scheduleRes.data ?? [];
-      const studentIds = (enrollRes.data ?? []).map((e) => e.student_id);
+      const enrollmentRows = enrollRes.data ?? [];
+      const studentIds = enrollmentRows.map((e) => e.student_id);
+      const rollByStudent = new Map(enrollmentRows.map((e) => [e.student_id, e.roll_number]));
 
       // Uma matéria pode estar no horário sem estar no vínculo ativo; buscamos
       // as duas origens para nunca exibir "?" no quadro.
@@ -256,10 +260,15 @@ export function useClassDetails(classId: string | undefined) {
         .map((profile) => ({
           id: profile.id,
           fullName: profile.full_name,
+          rollNumber: rollByStudent.get(profile.id) ?? null,
           missed: missedByStudent.get(profile.id) ?? {},
           grades: gradesByStudent.get(profile.id) ?? {},
         }))
-        .sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR"));
+        .sort((a, b) => {
+          const ra = a.rollNumber ?? Number.MAX_SAFE_INTEGER;
+          const rb = b.rollNumber ?? Number.MAX_SAFE_INTEGER;
+          return ra - rb || a.fullName.localeCompare(b.fullName, "pt-BR");
+        });
 
       const totals = subjects.reduce(
         (acc, subject) => {
