@@ -20,9 +20,7 @@ import Professores from "./pages/coordenador/Professores";
 import PrimeiroAcesso from "./pages/PrimeiroAcesso";
 import ResetPassword from "./pages/ResetPassword";
 import AlunoDashboard from "./pages/aluno/AlunoDashboard";
-import MinhasTurmas from "./pages/aluno/MinhasTurmas";
-import MinhasNotas from "./pages/aluno/MinhasNotas";
-import MinhaFrequencia from "./pages/aluno/MinhaFrequencia";
+import AlunoTurmaDetalhes from "./pages/aluno/AlunoTurmaDetalhes";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 const queryClient = new QueryClient();
@@ -64,9 +62,11 @@ const App = () => (
 
           {/* Aluno */}
           <Route path="/aluno" element={<ProtectedRoute allow={["aluno"]}><AlunoDashboard /></ProtectedRoute>} />
-          <Route path="/aluno/turmas" element={<ProtectedRoute allow={["aluno"]}><MinhasTurmas /></ProtectedRoute>} />
-          <Route path="/aluno/notas" element={<ProtectedRoute allow={["aluno"]}><MinhasNotas /></ProtectedRoute>} />
-          <Route path="/aluno/frequencia" element={<ProtectedRoute allow={["aluno"]}><MinhaFrequencia /></ProtectedRoute>} />
+          <Route path="/aluno/turmas/:id" element={<ProtectedRoute allow={["aluno"]}><AlunoTurmaDetalhes /></ProtectedRoute>} />
+          {/* Telas antigas de notas/frequência foram unificadas nos detalhes da turma */}
+          <Route path="/aluno/turmas" element={<Navigate to="/aluno" replace />} />
+          <Route path="/aluno/notas" element={<Navigate to="/aluno" replace />} />
+          <Route path="/aluno/frequencia" element={<Navigate to="/aluno" replace />} />
 
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />

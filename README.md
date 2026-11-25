@@ -100,9 +100,8 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 
 ### Aluno (`/aluno`)
 
-- **Minhas turmas**: turmas em que está matriculado, ano, semestre, data de matrícula e status.
-- **Minhas notas**: nota única por matéria em cada turma; destaque verde a partir de 50.
-- **Minha frequência**: percentual de ausência por matéria, com faixas de cor (verde < 10%, amarelo 10–14%, laranja 15–19%, vermelho ≥ 20%).
+- **Turmas em cards**: a home lista somente as turmas em que o aluno está matriculado (nome, curso, ano, semestre, cidade e situação), com cabeçalho padrão exibindo o nome do aluno e o botão **Sair** à direita.
+- **Notas e frequência unificadas** (`/aluno/turmas/:id`): ao clicar no card, a turma abre com uma tabela única por matéria: nota (verde ≥ 50, vermelho abaixo) e percentual de ausência (verde < 10%, amarelo 10–14%, laranja 15–19%, vermelho ≥ 20%), calculado sobre as aulas dadas.
 
 ### Primeiro acesso
 
@@ -138,10 +137,9 @@ usuário. A autorização dos dados continua no RLS.
 | `/professor/notas` | Redireciona para `/professor/turmas` (notas agora ficam nos detalhes) | professor e coordenador |
 | `/professor/cursos` | Cursos e grade curricular | coordenador |
 | `/professor/materias` | Matérias e carga horária | coordenador |
-| `/aluno` | Painel do aluno | aluno |
-| `/aluno/turmas` | Minhas turmas | aluno |
-| `/aluno/notas` | Minhas notas | aluno |
-| `/aluno/frequencia` | Minha frequência | aluno |
+| `/aluno` | Painel do aluno com as turmas em cards | aluno |
+| `/aluno/turmas/:id` | Notas e frequência unificadas da turma | aluno |
+| `/aluno/turmas`, `/aluno/notas`, `/aluno/frequencia` | Redirecionam para `/aluno` (telas antigas unificadas) | aluno |
 | `*` | 404 | público |
 
 As rotas internas usam o mesmo `ProtectedRoute`: exige sessão, desvia senha
@@ -173,7 +171,7 @@ meu-boletim/
 │       ├── coordenador/            # Painel + Professores
 │       ├── professor/              # Painel, Alunos, Turmas, Cursos, Matérias,
 │       │                           # Horários, Presença, Detalhes da turma
-│       └── aluno/                  # Painel, MinhasTurmas, MinhasNotas, MinhaFrequencia
+│       └── aluno/                  # Painel com turmas + detalhes (notas e frequência)
 ├── supabase/
 │   ├── config.toml                 # project_id local e verify_jwt das funções
 │   ├── functions/                  # Edge Functions (Deno)
@@ -371,7 +369,7 @@ projeto está em [`MIGRACAO.md`](./MIGRACAO.md).
 
 **Alta**
 
-1. `classes.course` (texto) está marcado como deprecado, mas ainda é escrito por Turmas e lido por MinhasNotas/MinhaFrequencia. Migre as leituras para o join com `courses` e remova a coluna.
+1. `classes.course` (texto) está marcado como deprecado, mas ainda é escrito por Turmas e lido pelo painel/detalhes do aluno. Migre as leituras para o join com `courses` e remova a coluna.
 
 **Média**
 2. `/dashboard` ainda anuncia funcionalidades genéricas e permite navegar para qualquer área. Pode virar um redirect para `homeForUser`.
