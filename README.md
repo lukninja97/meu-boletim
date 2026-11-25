@@ -90,7 +90,7 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 ### Professor (`/professor`)
 
 - **Minha semana** (home): horário de segunda a sexta (sábado só quando existe bloco) das turmas em que leciona, com destaque nas próprias aulas e clique para abrir os detalhes da turma.
-- **Alunos** (`/professor/alunos`): cadastrar aluno (nome, e-mail, senha), importar em lote por CSV/Excel (`nome`, `email`, `senha`) e excluir contas de alunos.
+- **Alunos** (`/professor/alunos`): cadastrar aluno (nome, e-mail) e importar em lote por CSV/Excel (`nome`, `email`). Todos entram com a **senha padrão de primeiro acesso** e são obrigados a definir uma nova senha no primeiro login.
 - **Turmas** (`/professor/turmas`): criar turma a partir de um curso/semestre (as matérias da grade entram automaticamente), definir cidade/ano, matricular e remover alunos, vincular/desvincular matérias e escolher o professor responsável por cada uma, editar dados da turma. Mostra o status dos semestres, a checagem de pendências e o botão de **fechar semestre**.
 - **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis, horário da turma e a aba **Alunos e notas** — matriz aluno × matéria com número de chamada fixo, nota única por matéria e percentual de falta, editável apenas nas matérias do professor logado.
 - **Horários** (`/professor/horarios`): por turma e dia da semana, montar a ordem dos blocos de aula (matéria + quantidade de aulas, reordenáveis).
@@ -106,7 +106,7 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 
 ### Primeiro acesso
 
-Contas criadas por coordenador/professor recebem `app_metadata.must_change_password = true`. Ao entrar, o usuário é levado a `/primeiro-acesso` para definir a própria senha; a função `complete-first-access` grava a senha e limpa a flag.
+Contas criadas por coordenador/professor recebem `app_metadata.must_change_password = true`. Ao entrar, o usuário é levado a `/primeiro-acesso` para definir a própria senha; a função `complete-first-access` grava a senha e limpa a flag. Alunos novos usam a senha padrão **`123456`** (`src/lib/default-password.ts`), e a tela de primeiro acesso recusa manter essa senha.
 
 > Não existe autocadastro. A aba "Criar Conta" foi removida da tela de login e o
 > signup público está desabilitado no Supabase: contas são criadas apenas pelas
@@ -283,7 +283,7 @@ Localizadas em `supabase/functions` (Deno). Todas usam `SUPABASE_SERVICE_ROLE_KE
 
 | Função | Quem pode chamar | O que faz |
 | --- | --- | --- |
-| `create-student` | professor ou coordenador | Cria usuário no Auth (`email_confirm: true`) e atribui o papel `aluno`; remove a conta se a atribuição falhar |
+| `create-student` | professor ou coordenador | Cria usuário no Auth (`email_confirm: true`, `must_change_password: true`) e atribui o papel `aluno`; remove a conta se a atribuição falhar. A UI envia a senha padrão `123456` |
 | `list-students` | professor ou coordenador | Lista perfis de alunos + e-mails (via Admin API) |
 | `delete-student` | professor ou coordenador | Exclui a conta do aluno (após confirmar que o alvo é `aluno`) |
 | `manage-staff` | coordenador | `list` professores; `create` professor/coordenador; `update` nome/e-mail de professor; `delete` professor (vínculos como `teacher_id` ficam nulos). Sem coordenador existente, permite criar o primeiro (bootstrap). Cria contas com `must_change_password` |

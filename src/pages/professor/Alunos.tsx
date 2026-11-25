@@ -11,6 +11,7 @@ import { ArrowLeft, Plus, Trash2, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
 import { useRoles } from "@/hooks/use-roles";
+import { DEFAULT_STUDENT_PASSWORD } from "@/lib/default-password";
 
 interface Student {
   id: string;
@@ -29,7 +30,6 @@ const Alunos = () => {
   const [formData, setFormData] = useState({
     full_name: "",
     email: "",
-    password: "",
   });
 
   useEffect(() => {
@@ -71,7 +71,7 @@ const Alunos = () => {
       const { data, error } = await supabase.functions.invoke('create-student', {
         body: {
           email: formData.email,
-          password: formData.password,
+          password: DEFAULT_STUDENT_PASSWORD,
           full_name: formData.full_name,
         },
       });
@@ -95,11 +95,11 @@ const Alunos = () => {
 
       toast({
         title: "Aluno cadastrado com sucesso!",
-        description: "O aluno pode fazer login com as credenciais fornecidas.",
+        description: `Senha de primeiro acesso: ${DEFAULT_STUDENT_PASSWORD}. O aluno definirá a própria senha ao entrar.`,
       });
 
       setOpen(false);
-      setFormData({ full_name: "", email: "", password: "" });
+      setFormData({ full_name: "", email: "" });
       fetchStudents();
     } catch (error: any) {
       console.error('Unexpected error:', error);
@@ -163,12 +163,13 @@ const Alunos = () => {
       for (const [i, r] of rows.entries()) {
         const full_name = pick(r, ["nome", "nome completo", "name", "full_name"]);
         const email = pick(r, ["email", "e-mail"]);
-        const password = pick(r, ["senha", "password"]);
-        if (!full_name || !email || password.length < 6) {
-          fails.push(`Linha ${i + 2}: dados incompletos (senha mín. 6)`);
+        if (!full_name || !email) {
+          fails.push(`Linha ${i + 2}: dados incompletos (nome e e-mail)`);
           continue;
         }
-        const { error } = await supabase.functions.invoke("create-student", { body: { full_name, email, password } });
+        const { error } = await supabase.functions.invoke("create-student", {
+          body: { full_name, email, password: DEFAULT_STUDENT_PASSWORD },
+        });
         if (error) fails.push(`Linha ${i + 2} (${email}): não cadastrado`);
         else ok++;
       }
@@ -221,7 +222,7 @@ const Alunos = () => {
             </div>
             <div className="flex gap-2">
             <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={handleImport} />
-            <Button variant="outline" disabled={importing} onClick={() => fileRef.current?.click()} title="Colunas: nome, email, senha">
+            <Button variant="outline" disabled={importing} onClick={() => fileRef.current?.click()} title="Colunas: nome, email. Todos entram com a senha padrão.">
               <Upload className="mr-2 h-4 w-4" />
               {importing ? "Importando..." : "Importar CSV/Excel"}
             </Button>
@@ -235,7 +236,10 @@ const Alunos = () => {
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Cadastrar Novo Aluno</DialogTitle>
-                  <DialogDescription>Preencha os dados do novo aluno</DialogDescription>
+                  <DialogDescription>
+                    O aluno entra com a senha padrão <strong>{DEFAULT_STUDENT_PASSWORD}</strong> e define
+                    uma nova senha no primeiro acesso.
+                  </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div>
@@ -257,17 +261,10 @@ const Alunos = () => {
                       required
                     />
                   </div>
-                  <div>
-                    <Label htmlFor="password">Senha</Label>
-                    <Input
-                      id="password"
-                      type="password"
-                      value={formData.password}
-                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      required
-                      minLength={6}
-                    />
-                  </div>
+                  <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                    Senha de primeiro acesso: <strong>{DEFAULT_STUDENT_PASSWORD}</strong>. A troca é
+                    obrigatória no primeiro login.
+                  </p>
                   <Button type="submit" className="w-full">Cadastrar Aluno</Button>
                 </form>
               </DialogContent>
