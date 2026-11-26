@@ -10,7 +10,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ArrowLeft, CheckCheck, Save, ChevronDown } from "lucide-react";
+import { ArrowLeft, CheckCheck, Save, ChevronDown, CalendarDays } from "lucide-react";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { Calendar } from "@/components/ui/calendar";
 import { toast } from "@/hooks/use-toast";
 import { useRoles } from "@/hooks/use-roles";
 import { ReadOnlyNotice } from "@/components/ReadOnlyNotice";
@@ -24,22 +27,64 @@ const today = () => new Date().toLocaleDateString("sv-SE");
 
 const Presenca = () => {
   const navigate = useNavigate();
-  const { isProfessor, home } = useRoles();
-  const readOnly = !isProfessor;
+  const { isProfessor, home, loading: rolesLoading } = useRoles();
+  // Enquanto os papéis carregam, não mostramos o aviso de leitura para não
+  // piscar "modo somente leitura" para o professor.
+  const readOnly = !rolesLoading && !isProfessor;
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
   const [classId, setClassId] = useState("");
   const [date, setDate] = useState(today());
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [missed, setMissed] = useState<Missed>({});
+  const [attendedDates, setAttendedDates] = useState<Set<string>>(new Set());
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const dow = useMemo(() => new Date(date + "T12:00:00").getDay(), [date]);
+  const selectedDate = useMemo(() => new Date(date + "T12:00:00"), [date]);
+  const attendedDateObjects = useMemo(
+    () => Array.from(attendedDates, (day) => new Date(day + "T12:00:00")),
+    [attendedDates]
+  );
 
   useEffect(() => {
     supabase.from("classes").select("id,name").order("name").then(({ data }) => setClasses(data || []));
   }, []);
+
+  // Datas em que já existe chamada salva para as matérias ativas da turma.
+  useEffect(() => {
+    if (!classId) {
+      setAttendedDates(new Set());
+      return;
+    }
+
+    let cancelled = false;
+    const loadAttendedDates = async () => {
+      const { data: cs } = await activeClassSubjects(classId);
+      const classSubjectIds = (cs ?? []).map((link) => link.id);
+
+      if (!classSubjectIds.length) {
+        if (!cancelled) setAttendedDates(new Set());
+        return;
+      }
+
+      const { data } = await supabase
+        .from("attendance")
+        .select("attendance_date")
+        .in("class_subject_id", classSubjectIds);
+
+      if (!cancelled) {
+        setAttendedDates(new Set((data ?? []).map((row) => row.attendance_date)));
+      }
+    };
+
+    loadAttendedDates();
+    return () => {
+      cancelled = true;
+    };
+  }, [classId]);
 
   useEffect(() => {
     if (classId && date) load();
@@ -153,6 +198,7 @@ const Presenca = () => {
       });
       const { error } = await supabase.from("attendance").upsert(rows, { onConflict: "student_id,class_subject_id,attendance_date" });
       if (error) throw error;
+      setAttendedDates((prev) => new Set(prev).add(date));
       toast({ title: "Chamada salva", description: `${students.length} alunos registrados.` });
     } catch (e: any) {
       toast({ title: "Erro ao salvar", description: e.message, variant: "destructive" });
@@ -186,7 +232,43 @@ const Presenca = () => {
             </div>
             <div className="space-y-2">
               <Label>Data</Label>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="w-full justify-start text-left font-normal">
+                    <CalendarDays className="mr-2 h-4 w-4" />
+                    {format(selectedDate, "dd/MM/yyyy")}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    locale={ptBR}
+                    selected={selectedDate}
+                    defaultMonth={selectedDate}
+                    onSelect={(next) => {
+                      if (!next) return;
+                      setDate(format(next, "yyyy-MM-dd"));
+                      setCalendarOpen(false);
+                    }}
+                    modifiers={{ attended: attendedDateObjects }}
+                    modifiersClassNames={{
+                      attended:
+                        "relative font-semibold text-primary after:absolute after:bottom-0.5 after:left-1/2 after:h-1.5 after:w-1.5 after:-translate-x-1/2 after:rounded-full after:bg-emerald-500 after:content-['']",
+                    }}
+                  />
+                  <div className="flex items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                    {attendedDates.size > 0
+                      ? `${attendedDates.size} dia${attendedDates.size === 1 ? "" : "s"} com chamada salva`
+                      : "Nenhuma chamada salva nesta turma"}
+                  </div>
+                </PopoverContent>
+              </Popover>
+              {attendedDates.has(date) && (
+                <p className="text-xs font-medium text-emerald-600">
+                  Chamada já realizada neste dia.
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label>Dia da semana</Label>
