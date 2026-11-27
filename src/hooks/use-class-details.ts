@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { taughtLessons } from "@/lib/semester";
 
 export interface ClassInfo {
   id: string;
@@ -75,14 +74,6 @@ export interface ClassDetails {
     required: number;
     progressPct: number;
   };
-}
-
-interface AttendanceRow {
-  class_subject_id: string;
-  student_id: string;
-  attendance_date: string;
-  total_classes: number;
-  missed_classes: number | null;
 }
 
 /**
@@ -169,18 +160,20 @@ export function useClassDetails(classId: string | undefined) {
       );
       const classSubjectIds = links.map((l) => l.id);
 
-      const [subjectsRes, teachersRes, attendanceRes, studentsRes, gradesRes] = await Promise.all([
+      const [subjectsRes, teachersRes, taughtRes, missedRes, studentsRes, gradesRes] = await Promise.all([
         subjectIds.length
           ? supabase.from("subjects").select("id, code, name, total_lessons").in("id", subjectIds)
           : Promise.resolve({ data: [], error: null }),
         teacherIds.length
           ? supabase.from("profiles").select("id, full_name").in("id", teacherIds)
           : Promise.resolve({ data: [], error: null }),
+        // As RPCs agregam no banco: a consulta direta em `attendance` parava no
+        // limite de 1000 linhas do PostgREST e subcontava as aulas dadas.
         classSubjectIds.length
-          ? supabase
-              .from("attendance")
-              .select("class_subject_id, student_id, attendance_date, total_classes, missed_classes")
-              .in("class_subject_id", classSubjectIds)
+          ? supabase.rpc("class_taught_lessons", { p_class_id: cls.id })
+          : Promise.resolve({ data: [], error: null }),
+        classSubjectIds.length
+          ? supabase.rpc("class_missed_by_student", { p_class_id: cls.id })
           : Promise.resolve({ data: [], error: null }),
         studentIds.length
           ? supabase.from("profiles").select("id, full_name").in("id", studentIds)
@@ -194,23 +187,18 @@ export function useClassDetails(classId: string | undefined) {
       ]);
 
       const secondError =
-        subjectsRes.error || teachersRes.error || attendanceRes.error || studentsRes.error || gradesRes.error;
+        subjectsRes.error || teachersRes.error || taughtRes.error || missedRes.error || studentsRes.error || gradesRes.error;
       if (secondError) throw secondError;
 
       const subjectById = new Map((subjectsRes.data ?? []).map((s) => [s.id, s]));
       const teacherById = new Map((teachersRes.data ?? []).map((p) => [p.id, p]));
       const linkBySubject = new Map(links.map((l) => [l.subject_id, l]));
 
-      const attendanceRows = (attendanceRes.data ?? []) as AttendanceRow[];
-      const attendanceByLink = new Map<string, AttendanceRow[]>();
+      const taughtByLink = new Map((taughtRes.data ?? []).map((row) => [row.class_subject_id, row.taught_lessons]));
       const missedByStudent = new Map<string, Record<string, number>>();
-      attendanceRows.forEach((row) => {
-        const list = attendanceByLink.get(row.class_subject_id) ?? [];
-        list.push(row);
-        attendanceByLink.set(row.class_subject_id, list);
-
+      (missedRes.data ?? []).forEach((row) => {
         const missed = missedByStudent.get(row.student_id) ?? {};
-        missed[row.class_subject_id] = (missed[row.class_subject_id] ?? 0) + (row.missed_classes ?? 0);
+        missed[row.class_subject_id] = row.missed_classes;
         missedByStudent.set(row.student_id, missed);
       });
 
@@ -233,7 +221,7 @@ export function useClassDetails(classId: string | undefined) {
             code: subject?.code ?? "?",
             name: subject?.name ?? "Matéria",
             requiredLessons: subject?.total_lessons ?? null,
-            taughtLessons: taughtLessons(attendanceByLink.get(link.id) ?? []),
+            taughtLessons: taughtByLink.get(link.id) ?? 0,
             teacherId: link.teacher_id,
             teacherName: link.teacher_id ? teacherById.get(link.teacher_id)?.full_name ?? null : null,
           };

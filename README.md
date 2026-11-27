@@ -263,6 +263,7 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
 - Percentual de ausência = `faltas / aulas dadas na matéria` (chamadas registradas). Usar a carga total distorcia o número no começo do semestre.
 - Registro é agregado por dia e matéria (somatório dos blocos do horário). `status` é texto livre: `presente`, `parcial`, `falta`, `atraso`, `saida_antecipada`.
 - O calendário de presença marca as datas já lançadas com a RPC `attendance_dates(p_class_id)`, que devolve só as datas distintas. Consultar `attendance` direto parava no limite de 1000 linhas do PostgREST e escondia os lançamentos mais recentes.
+- Aulas dadas e faltas por aluno vêm das RPCs `class_taught_lessons(p_class_id)` e `class_missed_by_student(p_class_id)`, que agregam no banco. Sem isso, a tela de turma (barra de progresso, notas e fechamento do semestre) contava apenas as primeiras 1000 presenças da turma.
 - Faixas de cor em `src/lib/absence.ts`: < 10% verde, 10–14% amarelo, 15–19% laranja, ≥ 20% vermelho.
 
 **Número de chamada**

@@ -458,6 +458,25 @@ export type Database = {
           attendance_date: string
         }[]
       }
+      class_taught_lessons: {
+        Args: {
+          p_class_id: string
+        }
+        Returns: {
+          class_subject_id: string
+          taught_lessons: number
+        }[]
+      }
+      class_missed_by_student: {
+        Args: {
+          p_class_id: string
+        }
+        Returns: {
+          class_subject_id: string
+          student_id: string
+          missed_classes: number
+        }[]
+      }
     }
     Enums: {
       app_role: "professor" | "aluno" | "coordenador"

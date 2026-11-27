@@ -19,13 +19,6 @@ export interface SubjectCheck {
   missingGrades: string[];
 }
 
-/** Aulas ministradas = soma, por data, do total de aulas do bloco. */
-export function taughtLessons(rows: { attendance_date: string; total_classes: number }[]) {
-  const byDate = new Map<string, number>();
-  rows.forEach((r) => byDate.set(r.attendance_date, Math.max(byDate.get(r.attendance_date) ?? 0, r.total_classes)));
-  return [...byDate.values()].reduce((a, b) => a + b, 0);
-}
-
 export function subjectReady(s: SubjectCheck) {
   return s.required != null && s.taught >= s.required && s.missingGrades.length === 0;
 }
@@ -40,9 +33,9 @@ export async function checkSemester(classId: string, semester: number): Promise<
   const studentIds = (enr || []).map((e) => e.student_id);
   if (!links.length) return [];
   const csIds = links.map((l) => l.id);
-  const [{ data: subs }, { data: att }, { data: grades }, { data: profs }] = await Promise.all([
+  const [{ data: subs }, { data: taught }, { data: grades }, { data: profs }] = await Promise.all([
     supabase.from("subjects").select("id, name, code, total_lessons").in("id", links.map((l) => l.subject_id)),
-    supabase.from("attendance").select("class_subject_id, attendance_date, total_classes").in("class_subject_id", csIds),
+    supabase.rpc("class_taught_lessons", { p_class_id: classId }),
     supabase.from("grades").select("class_subject_id, student_id").in("class_subject_id", csIds),
     studentIds.length ? supabase.from("profiles").select("id, full_name").in("id", studentIds) : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
   ]);
@@ -52,7 +45,7 @@ export async function checkSemester(classId: string, semester: number): Promise<
     return {
       code: s?.code ?? "?",
       name: s?.name ?? "",
-      taught: taughtLessons((att || []).filter((a) => a.class_subject_id === l.id)),
+      taught: (taught ?? []).find((t) => t.class_subject_id === l.id)?.taught_lessons ?? 0,
       required: s?.total_lessons ?? null,
       missingGrades: studentIds.filter((id) => !graded.has(id)).map((id) => profs?.find((p) => p.id === id)?.full_name ?? "Aluno"),
     };
