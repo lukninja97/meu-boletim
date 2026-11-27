@@ -450,6 +450,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      attendance_dates: {
+        Args: {
+          p_class_id: string
+        }
+        Returns: {
+          attendance_date: string
+        }[]
+      }
     }
     Enums: {
       app_role: "professor" | "aluno" | "coordenador"

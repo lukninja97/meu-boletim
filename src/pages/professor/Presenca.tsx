@@ -62,22 +62,13 @@ const Presenca = () => {
 
     let cancelled = false;
     const loadAttendedDates = async () => {
-      const { data: cs } = await activeClassSubjects(classId);
-      const classSubjectIds = (cs ?? []).map((link) => link.id);
-
-      if (!classSubjectIds.length) {
-        if (!cancelled) setAttendedDates(new Set());
-        return;
-      }
-
-      const { data } = await supabase
-        .from("attendance")
-        .select("attendance_date")
-        .in("class_subject_id", classSubjectIds);
-
-      if (!cancelled) {
-        setAttendedDates(new Set((data ?? []).map((row) => row.attendance_date)));
-      }
+      // A consulta direta em attendance para no limite de 1000 linhas do
+      // PostgREST e escondia os dias mais recentes; a RPC devolve só as datas.
+      const { data, error } = await supabase.rpc("attendance_dates", { p_class_id: classId });
+      if (cancelled) return;
+      setAttendedDates(
+        error ? new Set() : new Set((data ?? []).map((row) => row.attendance_date))
+      );
     };
 
     loadAttendedDates();
