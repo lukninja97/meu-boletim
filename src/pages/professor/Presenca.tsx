@@ -10,7 +10,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ArrowLeft, CheckCheck, Save, ChevronDown, CalendarDays } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { ArrowLeft, CheckCheck, Save, ChevronDown, CalendarDays, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Calendar } from "@/components/ui/calendar";
@@ -41,6 +42,7 @@ const Presenca = () => {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const dow = useMemo(() => new Date(date + "T12:00:00").getDay(), [date]);
   const selectedDate = useMemo(() => new Date(date + "T12:00:00"), [date]);
@@ -197,6 +199,38 @@ const Presenca = () => {
     setSaving(false);
   };
 
+  /** Remove a chamada do dia selecionado (todas as matérias ativas da turma). */
+  const deleteCall = async () => {
+    setDeleting(true);
+    try {
+      const { data: cs, error: csError } = await activeClassSubjects(classId);
+      if (csError) throw csError;
+      const classSubjectIds = (cs ?? []).map((link) => link.id);
+      if (!classSubjectIds.length) throw new Error("Nenhuma matéria vinculada à turma.");
+
+      const { error } = await supabase
+        .from("attendance")
+        .delete()
+        .eq("attendance_date", date)
+        .in("class_subject_id", classSubjectIds);
+      if (error) throw error;
+
+      setAttendedDates((prev) => {
+        const next = new Set(prev);
+        next.delete(date);
+        return next;
+      });
+      toast({
+        title: "Chamada excluída",
+        description: `Registros de ${format(selectedDate, "dd/MM/yyyy")} removidos.`,
+      });
+      await load();
+    } catch (e: any) {
+      toast({ title: "Erro ao excluir", description: e.message, variant: "destructive" });
+    }
+    setDeleting(false);
+  };
+
   const totalLessons = blocks.reduce((a, b) => a + b.lessons_count, 0);
 
   return (
@@ -277,10 +311,48 @@ const Presenca = () => {
                   {blocks.length ? `${blocks.length} blocos, ${totalLessons} aulas no dia. Digite as faltas de cada bloco ou use os atalhos.` : ""}
                 </CardDescription>
               </div>
-              {!readOnly && blocks.length > 0 && students.length > 0 && (
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={allPresent}><CheckCheck className="mr-2 h-4 w-4" />Todos presentes</Button>
-                  <Button onClick={save} disabled={saving}><Save className="mr-2 h-4 w-4" />{saving ? "Salvando..." : "Salvar Chamada"}</Button>
+              {!readOnly && (blocks.length > 0 || attendedDates.has(date)) && (
+                <div className="flex flex-wrap gap-2">
+                  {blocks.length > 0 && students.length > 0 && (
+                    <Button variant="outline" onClick={allPresent}>
+                      <CheckCheck className="mr-2 h-4 w-4" />Todos presentes
+                    </Button>
+                  )}
+                  {attendedDates.has(date) && (
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="outline" className="text-destructive hover:text-destructive">
+                          <Trash2 className="mr-2 h-4 w-4" />Excluir chamada
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>
+                            Excluir a chamada de {format(selectedDate, "dd/MM/yyyy")}?
+                          </AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Os registros de presença e falta desse dia serão removidos desta turma.
+                            Essa ação não pode ser desfeita.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={deleteCall}
+                            disabled={deleting}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          >
+                            {deleting ? "Excluindo..." : "Excluir"}
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  )}
+                  {blocks.length > 0 && students.length > 0 && (
+                    <Button onClick={save} disabled={saving}>
+                      <Save className="mr-2 h-4 w-4" />{saving ? "Salvando..." : "Salvar Chamada"}
+                    </Button>
+                  )}
                 </div>
               )}
             </CardHeader>
