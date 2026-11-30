@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import WeeklySchedule, { type WeeklyScheduleBlock } from "@/components/WeeklySchedule";
 import GradesMatrix from "@/components/GradesMatrix";
+import AttendanceCall from "@/components/AttendanceCall";
 import { useClassDetails, type SubjectProgress } from "@/hooks/use-class-details";
 import { useRoles } from "@/hooks/use-roles";
 
@@ -145,6 +146,7 @@ const TurmaDetalhes = () => {
           <TabsList>
             <TabsTrigger value="resumo">Resumo</TabsTrigger>
             <TabsTrigger value="notas">Alunos e notas ({students.length})</TabsTrigger>
+            <TabsTrigger value="presenca">Presença</TabsTrigger>
           </TabsList>
 
           <TabsContent value="resumo" className="space-y-6">
@@ -285,6 +287,10 @@ const TurmaDetalhes = () => {
                 />
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="presenca">
+            <AttendanceCall classId={classInfo.id} onSaved={reload} />
           </TabsContent>
         </Tabs>
       </main>
