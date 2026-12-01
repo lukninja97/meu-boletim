@@ -8,12 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Plus, Trash2, Users, BookOpen, Lock, CheckCircle2, XCircle, Pencil, Eye } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Users, BookOpen, Lock, CheckCircle2, XCircle, Pencil, Eye, RotateCcw } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { useRoles } from "@/hooks/use-roles";
-import { checkSemester, closeSemester, subjectReady, type SubjectCheck } from "@/lib/semester";
+import { checkSemester, closeSemester, reopenSemester, subjectReady, type SubjectCheck } from "@/lib/semester";
 
 interface Class {
   id: string;
@@ -73,6 +74,8 @@ const Turmas = () => {
   const [closeClass, setCloseClass] = useState<Class | null>(null);
   const [checks, setChecks] = useState<SubjectCheck[] | null>(null);
   const [closing, setClosing] = useState(false);
+  const [reopenTarget, setReopenTarget] = useState<{ cls: Class; semester: number } | null>(null);
+  const [reopening, setReopening] = useState(false);
   const [semStatus, setSemStatus] = useState<{ class_id: string; semester_number: number; status: string }[]>([]);
   const [editOpen, setEditOpen] = useState(false);
   const [editClass, setEditClass] = useState<Class | null>(null);
@@ -297,16 +300,29 @@ const Turmas = () => {
     if (!closeClass) return;
     setClosing(true);
     try {
-      const total = courses.find((c) => c.id === closeClass.course_id)?.total_semesters
-        ?? semStatus.filter((x) => x.class_id === closeClass.id).length;
-      const r = await closeSemester(closeClass.id, closeClass.course_id, closeClass.semester, total);
-      toast({ title: r.finished ? "Curso concluído pela turma!" : `${closeClass.semester}º semestre fechado. ${closeClass.semester + 1}º semestre ativo.` });
+      const r = await closeSemester(closeClass.id);
+      toast({ title: r.finished ? "Curso concluído pela turma!" : `${closeClass.semester}º semestre fechado. ${r.semester}º semestre ativo.` });
       setCloseClass(null);
       fetchClasses();
     } catch (e) {
       toast({ title: "Erro ao fechar semestre", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
       setClosing(false);
+    }
+  };
+
+  const confirmReopen = async () => {
+    if (!reopenTarget) return;
+    setReopening(true);
+    try {
+      const r = await reopenSemester(reopenTarget.cls.id, reopenTarget.semester);
+      toast({ title: `${r.semester}º semestre reaberto`, description: "A turma voltou para esse semestre." });
+      setReopenTarget(null);
+      fetchClasses();
+    } catch (e) {
+      toast({ title: "Erro ao reabrir semestre", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setReopening(false);
     }
   };
 
@@ -641,15 +657,47 @@ const Turmas = () => {
                         const rows = semStatus.filter((x) => x.class_id === classItem.id);
                         const total = courses.find((c) => c.id === classItem.course_id)?.total_semesters ?? rows.length;
                         const done = rows.length > 0 && rows.every((x) => x.status === "concluido");
-                        if (done) return <Badge>Concluída</Badge>;
+                        const prevClosed = rows.find(
+                          (x) => x.semester_number === classItem.semester - 1 && x.status === "concluido"
+                        );
+                        const lastClosed = [...rows]
+                          .filter((x) => x.status === "concluido")
+                          .sort((a, b) => b.semester_number - a.semester_number)[0];
+                        if (done) {
+                          return (
+                            <div className="flex flex-col items-start gap-1">
+                              <Badge>Concluída</Badge>
+                              {lastClosed && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setReopenTarget({ cls: classItem, semester: lastClosed.semester_number })}
+                                >
+                                  <RotateCcw className="mr-1 h-3 w-3" /> Reabrir {lastClosed.semester_number}º
+                                </Button>
+                              )}
+                            </div>
+                          );
+                        }
                         return (
                           <div className="flex flex-col items-start gap-1">
                             <span>{classItem.semester}º de {total || "?"}</span>
-                            {rows.length > 0 && (
-                              <Button variant="outline" size="sm" onClick={() => openClose(classItem)}>
-                                <Lock className="mr-1 h-3 w-3" /> Fechar semestre
-                              </Button>
-                            )}
+                            <div className="flex flex-wrap gap-1">
+                              {rows.length > 0 && (
+                                <Button variant="outline" size="sm" onClick={() => openClose(classItem)}>
+                                  <Lock className="mr-1 h-3 w-3" /> Fechar semestre
+                                </Button>
+                              )}
+                              {prevClosed && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setReopenTarget({ cls: classItem, semester: prevClosed.semester_number })}
+                                >
+                                  <RotateCcw className="mr-1 h-3 w-3" /> Reabrir {prevClosed.semester_number}º
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         );
                       })()}
@@ -872,6 +920,27 @@ const Turmas = () => {
             </Button>
           </DialogContent>
         </Dialog>
+
+        <AlertDialog open={!!reopenTarget} onOpenChange={(open) => !open && setReopenTarget(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Reabrir o {reopenTarget?.semester}º semestre — {reopenTarget?.cls.name}?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                A turma volta para o {reopenTarget?.semester}º semestre, que fica ativo de novo. Os
+                vínculos vazios do semestre seguinte serão removidos. Só é possível reabrir se o
+                semestre seguinte não tiver notas nem chamadas lançadas.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction onClick={confirmReopen} disabled={reopening}>
+                {reopening ? "Reabrindo..." : "Reabrir semestre"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </main>
     </div>
   );

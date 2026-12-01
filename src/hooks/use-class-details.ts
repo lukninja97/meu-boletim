@@ -77,10 +77,10 @@ export interface ClassDetails {
 }
 
 /**
- * Carrega tudo o que a tela de detalhes da turma mostra, no semestre ativo:
- * matérias/professores, aulas dadas (via chamada), horário, alunos e notas.
+ * Carrega tudo o que a tela de detalhes da turma mostra.
+ * `semester` permite consultar um semestre concluído; sem ele, usa o ativo.
  */
-export function useClassDetails(classId: string | undefined) {
+export function useClassDetails(classId: string | undefined, semester?: number) {
   const [data, setData] = useState<ClassDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -124,7 +124,7 @@ export function useClassDetails(classId: string | undefined) {
           .from("class_subjects")
           .select("id, subject_id, teacher_id, semester_number")
           .eq("class_id", cls.id)
-          .or(`semester_number.is.null,semester_number.eq.${cls.semester}`),
+          .or(`semester_number.is.null,semester_number.eq.${semester ?? cls.semester}`),
         supabase
           .from("class_schedules")
           .select("subject_id, day_of_week, lessons_count, order_index")
@@ -304,7 +304,7 @@ export function useClassDetails(classId: string | undefined) {
     } finally {
       setLoading(false);
     }
-  }, [classId]);
+  }, [classId, semester]);
 
   useEffect(() => {
     load();

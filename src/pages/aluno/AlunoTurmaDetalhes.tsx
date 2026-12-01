@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import StudentHeader from "@/components/StudentHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { absencePercent, absenceTone } from "@/lib/absence";
 import { toast } from "@/hooks/use-toast";
@@ -32,6 +33,8 @@ const AlunoTurmaDetalhes = () => {
   const { id } = useParams<{ id: string }>();
   const [studentName, setStudentName] = useState("");
   const [classInfo, setClassInfo] = useState<ClassInfo | null>(null);
+  const [semesters, setSemesters] = useState<{ semesterNumber: number; status: string }[]>([]);
+  const [viewSemester, setViewSemester] = useState<number | null>(null);
   const [subjects, setSubjects] = useState<SubjectRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -90,11 +93,22 @@ const AlunoTurmaDetalhes = () => {
         city: cls.city,
       });
 
+      const { data: sems } = await supabase
+        .from("class_semesters")
+        .select("semester_number, status")
+        .eq("class_id", cls.id)
+        .order("semester_number");
+      setSemesters(
+        (sems ?? []).map((s) => ({ semesterNumber: s.semester_number, status: s.status }))
+      );
+
+      const targetSemester = viewSemester ?? cls.semester;
+
       const { data: links, error: linksError } = await supabase
         .from("class_subjects")
         .select("id, subject_id, semester_number")
         .eq("class_id", cls.id)
-        .or(`semester_number.is.null,semester_number.eq.${cls.semester}`);
+        .or(`semester_number.is.null,semester_number.eq.${targetSemester}`);
 
       if (linksError) {
         setError(linksError.message);
@@ -166,7 +180,7 @@ const AlunoTurmaDetalhes = () => {
     };
 
     load();
-  }, [id, navigate]);
+  }, [id, navigate, viewSemester]);
 
   if (loading) {
     return (
@@ -201,8 +215,9 @@ const AlunoTurmaDetalhes = () => {
     );
   }
 
+  const shownSemester = viewSemester ?? classInfo?.semester ?? 1;
   const subtitle = classInfo
-    ? [classInfo.course, classInfo.city, `${classInfo.year} · ${classInfo.semester}º semestre`]
+    ? [classInfo.course, classInfo.city, `${classInfo.year} · ${shownSemester}º semestre`]
         .filter(Boolean)
         .join(" · ")
     : undefined;
@@ -218,13 +233,35 @@ const AlunoTurmaDetalhes = () => {
 
       <main className="container mx-auto px-4 py-8">
         <Card>
-          <CardHeader>
-            <CardTitle>Notas e frequência</CardTitle>
-            <CardDescription>
-              Nota única por matéria e percentual de falta sobre as aulas dadas.
-            </CardDescription>
+          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle>Notas e frequência</CardTitle>
+              <CardDescription>
+                Nota única por matéria e percentual de falta sobre as aulas dadas.
+              </CardDescription>
+            </div>
+            {semesters.length > 0 && (
+              <Select value={String(shownSemester)} onValueChange={(value) => setViewSemester(Number(value))}>
+                <SelectTrigger className="w-[210px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {semesters.map((semester) => (
+                    <SelectItem key={semester.semesterNumber} value={String(semester.semesterNumber)}>
+                      {semester.semesterNumber}º semestre ·{" "}
+                      {semester.status === "concluido" ? "concluído" : semester.status === "ativo" ? "ativo" : "pendente"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </CardHeader>
           <CardContent>
+            {shownSemester !== classInfo?.semester && (
+              <p className="mb-3 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                Você está consultando o {shownSemester}º semestre concluído. Os dados são somente para leitura.
+              </p>
+            )}
             {subjects.length === 0 ? (
               <p className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
                 Nenhuma matéria vinculada a esta turma.

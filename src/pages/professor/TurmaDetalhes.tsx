@@ -1,14 +1,19 @@
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, BookOpen, Clock, GraduationCap, TrendingUp, Users } from "lucide-react";
+import { ArrowLeft, BookOpen, Clock, GraduationCap, RotateCcw, TrendingUp, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import WeeklySchedule, { type WeeklyScheduleBlock } from "@/components/WeeklySchedule";
 import GradesMatrix from "@/components/GradesMatrix";
 import AttendanceCall from "@/components/AttendanceCall";
+import { reopenSemester } from "@/lib/semester";
+import { toast } from "@/hooks/use-toast";
 import { useClassDetails, type SubjectProgress } from "@/hooks/use-class-details";
 import { useRoles } from "@/hooks/use-roles";
 
@@ -40,7 +45,9 @@ const semesterBadge = (status: string | undefined, allDone: boolean) => {
 const TurmaDetalhes = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const { data, loading, error, reload } = useClassDetails(id);
+  const [viewSemester, setViewSemester] = useState<number | null>(null);
+  const [reopening, setReopening] = useState(false);
+  const { data, loading, error, reload } = useClassDetails(id, viewSemester ?? undefined);
   const { isProfessor } = useRoles();
 
   if (loading && !data) {
@@ -70,15 +77,20 @@ const TurmaDetalhes = () => {
   }
 
   const { classInfo, course, semesters, subjects, schedule, students, meId, totals } = data;
-  const currentSemester = semesters.find((s) => s.semesterNumber === classInfo.semester);
+  const activeSemester = classInfo.semester;
+  const shownSemester = viewSemester ?? activeSemester;
+  const isActiveSemester = shownSemester === activeSemester;
+  const shownSemesterStatus = semesters.find((s) => s.semesterNumber === shownSemester)?.status;
   const allDone = semesters.length > 0 && semesters.every((s) => s.status === "concluido");
   const totalSemesters = course?.totalSemesters ?? semesters.length;
   const courseLabel = course ? `${course.code} — ${course.name}` : classInfo.course ?? "Sem curso";
   const progressPct = totals.progressPct;
   // Nesta fase a restrição é de UI: o professor edita apenas as próprias
-  // matérias e o coordenador apenas consulta. O RLS continua permissivo.
+  // matérias e o coordenador apenas consulta. Semestre concluído é somente leitura.
   const editableSubjectIds = new Set(
-    isProfessor ? subjects.filter((s) => s.teacherId === meId).map((s) => s.classSubjectId) : []
+    isProfessor && isActiveSemester
+      ? subjects.filter((s) => s.teacherId === meId).map((s) => s.classSubjectId)
+      : []
   );
   const scheduleBlocks: WeeklyScheduleBlock[] = schedule.map((block) => ({
     dayOfWeek: block.dayOfWeek,
@@ -120,6 +132,25 @@ const TurmaDetalhes = () => {
     },
   ];
 
+  const confirmReopen = async () => {
+    setReopening(true);
+    try {
+      const result = await reopenSemester(classInfo.id, shownSemester);
+      toast({
+        title: `${result.semester}º semestre reaberto`,
+        description: "A turma voltou para este semestre. Ajuste o horário e as matérias se necessário.",
+      });
+      setViewSemester(null);
+    } catch (e) {
+      toast({
+        title: "Erro ao reabrir semestre",
+        description: e instanceof Error ? e.message : String(e),
+        variant: "destructive",
+      });
+    }
+    setReopening(false);
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
@@ -136,12 +167,63 @@ const TurmaDetalhes = () => {
                 {classInfo.semester}º de {totalSemesters || "?"} semestre{totalSemesters === 1 ? "" : "s"}
               </p>
             </div>
-            {semesterBadge(currentSemester?.status, allDone)}
+            <div className="flex flex-wrap items-center gap-2">
+              <Select value={String(shownSemester)} onValueChange={(value) => setViewSemester(Number(value))}>
+                <SelectTrigger className="w-[220px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {semesters.map((semester) => (
+                    <SelectItem key={semester.semesterNumber} value={String(semester.semesterNumber)}>
+                      {semester.semesterNumber}º semestre ·{" "}
+                      {semester.status === "concluido" ? "concluído" : semester.status === "ativo" ? "ativo" : "pendente"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {semesterBadge(shownSemesterStatus, allDone)}
+            </div>
           </div>
         </div>
       </header>
 
       <main className="container mx-auto space-y-6 px-4 py-8">
+        {!isActiveSemester && (
+          <Card>
+            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+              <div>
+                <CardTitle>Semestre {shownSemester} concluído</CardTitle>
+                <CardDescription>
+                  Notas, aulas dadas e frequência deste semestre estão arquivadas e aparecem somente para leitura.
+                </CardDescription>
+              </div>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline">
+                    <RotateCcw className="mr-2 h-4 w-4" />Reabrir semestre
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Reabrir o {shownSemester}º semestre?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      A turma volta para o {shownSemester}º semestre, que fica ativo de novo. Os vínculos
+                      vazios do semestre seguinte serão removidos. Só é possível reabrir se o semestre
+                      seguinte não tiver notas nem chamadas lançadas.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction onClick={confirmReopen} disabled={reopening}>
+                      {reopening ? "Reabrindo..." : "Reabrir"}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </CardHeader>
+          </Card>
+        )}
+
         <Tabs defaultValue="resumo" className="space-y-6">
           <TabsList>
             <TabsTrigger value="resumo">Resumo</TabsTrigger>
@@ -252,13 +334,15 @@ const TurmaDetalhes = () => {
                 Blocos de aula por dia. O modelo guarda a ordem dentro do dia, não o horário de relógio.
               </CardDescription>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate(`/professor/horarios?turma=${classInfo.id}`)}
-            >
-              <Clock className="mr-2 h-4 w-4" /> Editar horário
-            </Button>
+            {isActiveSemester && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/professor/horarios?turma=${classInfo.id}`)}
+              >
+                <Clock className="mr-2 h-4 w-4" /> Editar horário
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
             <WeeklySchedule
@@ -290,7 +374,18 @@ const TurmaDetalhes = () => {
           </TabsContent>
 
           <TabsContent value="presenca">
-            <AttendanceCall classId={classInfo.id} onSaved={reload} />
+            {isActiveSemester ? (
+              <AttendanceCall classId={classInfo.id} onSaved={reload} />
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Presença do {shownSemester}º semestre</CardTitle>
+                  <CardDescription>
+                    A chamada deste semestre está arquivada. Reabra o semestre para lançar ou corrigir presenças.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            )}
           </TabsContent>
         </Tabs>
       </main>

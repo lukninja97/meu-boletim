@@ -477,6 +477,19 @@ export type Database = {
           missed_classes: number
         }[]
       }
+      close_semester: {
+        Args: {
+          p_class_id: string
+        }
+        Returns: Json
+      }
+      reopen_semester: {
+        Args: {
+          p_class_id: string
+          p_semester?: number
+        }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "professor" | "aluno" | "coordenador"

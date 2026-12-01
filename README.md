@@ -91,8 +91,8 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 
 - **Minha semana** (home): horário de segunda a sexta (sábado só quando existe bloco) das turmas em que leciona, com destaque nas próprias aulas e clique para abrir os detalhes da turma.
 - **Alunos** (`/professor/alunos`): cadastrar aluno (nome, e-mail) e importar em lote por CSV/Excel (`nome`, `email`). Todos entram com a **senha padrão de primeiro acesso** e são obrigados a definir uma nova senha no primeiro login.
-- **Turmas** (`/professor/turmas`): criar turma a partir de um curso/semestre (as matérias da grade entram automaticamente), definir cidade/ano, matricular e remover alunos, vincular/desvincular matérias e escolher o professor responsável por cada uma, editar dados da turma. Mostra o status dos semestres, a checagem de pendências e o botão de **fechar semestre**.
-- **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis, horário da turma e as abas **Alunos e notas** — matriz aluno × matéria com número de chamada fixo, nota única por matéria e percentual de falta, editável apenas nas matérias do professor logado — e **Presença**, com o lançamento de chamada da própria turma (mesma tela de `/professor/presenca`, sem precisar escolher a turma).
+- **Turmas** (`/professor/turmas`): criar turma a partir de um curso/semestre (as matérias da grade entram automaticamente), definir cidade/ano, matricular e remover alunos, vincular/desvincular matérias e escolher o professor responsável por cada uma, editar dados da turma. Mostra o status dos semestres, a checagem de pendências, o botão de **fechar semestre** e o de **reabrir** o semestre anterior (ou o último, quando o curso terminou).
+- **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis, horário da turma, seletor de **semestre** (o ativo ou um concluído, em modo somente leitura) e as abas **Alunos e notas** — matriz aluno × matéria com número de chamada fixo, nota única por matéria e percentual de falta, editável apenas nas matérias do professor logado — e **Presença**, com o lançamento de chamada da própria turma (mesma tela de `/professor/presenca`, sem precisar escolher a turma).
 - **Horários** (`/professor/horarios`): por turma e dia da semana, montar a ordem dos blocos de aula (matéria + quantidade de aulas, reordenáveis).
 - **Presença** (`/professor/presenca`): a chamada é montada a partir do horário do dia selecionado; as faltas são lançadas por bloco, com atalhos para "presente o dia todo", "falta o dia todo", "chegou atrasado" e "saiu mais cedo". A data é escolhida em um calendário que marca com um ponto verde os dias em que a chamada da turma já foi salva (e avisa quando o dia selecionado já tem chamada). Uma chamada lançada no dia errado pode ser excluída com confirmação, removendo os registros daquele dia.
 - **Notas**: lançadas dentro dos detalhes da turma, na aba **Alunos e notas** (uma nota por matéria, sem tipo de avaliação nem data). O atalho antigo `/professor/notas` redireciona para a lista de turmas.
@@ -101,7 +101,7 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 ### Aluno (`/aluno`)
 
 - **Turmas em cards**: a home lista somente as turmas em que o aluno está matriculado (nome, curso, ano, semestre, cidade e situação), com cabeçalho padrão exibindo o nome do aluno e o botão **Sair** à direita.
-- **Notas e frequência unificadas** (`/aluno/turmas/:id`): ao clicar no card, a turma abre com uma tabela única por matéria: nota (verde ≥ 50, vermelho abaixo) e percentual de ausência (verde < 10%, amarelo 10–14%, laranja 15–19%, vermelho ≥ 20%), calculado sobre as aulas dadas.
+- **Notas e frequência unificadas** (`/aluno/turmas/:id`): ao clicar no card, a turma abre com uma tabela única por matéria: nota (verde ≥ 50, vermelho abaixo) e percentual de ausência (verde < 10%, amarelo 10–14%, laranja 15–19%, vermelho ≥ 20%), calculado sobre as aulas dadas. Um seletor permite consultar também os semestres já concluídos, em modo somente leitura.
 
 ### Primeiro acesso
 
@@ -162,7 +162,7 @@ meu-boletim/
 │   │   └── types.ts                # Tipos gerados do banco
 │   ├── lib/
 │   │   ├── roles.ts                # Papel do usuário e página inicial
-│   │   ├── semester.ts             # Matérias ativas, checagem e fechamento de semestre
+│   │   ├── semester.ts             # Matérias ativas, checagem, fechamento e reabertura de semestre
 │   │   ├── absence.ts              # % de ausência e faixas de cor
 │   │   ├── workload.ts             # Conversão horas ⇄ aulas (45 min)
 │   │   └── utils.ts                # cn()
@@ -273,7 +273,10 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
 
 **Semestre**
 - Toda turma nasce no 1º semestre do curso; `class_semesters` é criado para todos os semestres do curso, com apenas um `ativo` por turma.
-- **Fechamento**: cada matéria ativa precisa ter aulas dadas ≥ `total_lessons` (quando a carga horária existe) e nenhum aluno matriculado sem nota. Fechar marca o semestre atual como `concluido`, ativa o próximo, atualiza `classes.semester` e cria os vínculos de `class_subjects` do próximo semestre a partir da grade do curso. No último semestre, o curso é considerado concluído.
+- O vínculo turma-matéria é único por `(class_id, subject_id, semester_number)`, então a mesma matéria pode se repetir em semestres diferentes sem quebrar o fechamento.
+- **Fechamento** (`close_semester`, transacional): cada matéria ativa precisa ter aulas dadas ≥ `total_lessons` (quando a carga horária existe) e nenhum aluno matriculado sem nota. A RPC valida tudo antes de gravar, marca o semestre atual como `concluido`, ativa o próximo, atualiza `classes.semester` e cria os vínculos de `class_subjects` do próximo semestre a partir da grade do curso. Matérias repetidas herdam o professor do semestre anterior; as demais ficam sem professor até o coordenador definir. No último semestre, o curso é considerado concluído.
+- **Reabertura** (`reopen_semester`): reabre o semestre anterior ao ativo (ou o último, quando o curso terminou), desde que o semestre seguinte não tenha notas nem chamadas. Remove os vínculos vazios do semestre seguinte, devolve o status para `pendente` e volta `classes.semester`.
+- Notas, presenças e aulas dadas do semestre concluído ficam preservadas. As telas de turma (professor e aluno) têm um seletor de semestre para consultá-las; semestre concluído é somente leitura e a aba Presença só é liberada após reabrir.
 
 ---
 

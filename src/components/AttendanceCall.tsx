@@ -162,11 +162,18 @@ const AttendanceCall = ({ classId, classSelector, onSaved }: AttendanceCallProps
   const save = async () => {
     setSaving(true);
     try {
-      const { data: cs } = await activeClassSubjects(classId);
+      const [{ data: cs }, { data: cls }] = await Promise.all([
+        activeClassSubjects(classId),
+        supabase.from("classes").select("semester").eq("id", classId).maybeSingle(),
+      ]);
       const map = new Map((cs || []).map((c) => [c.subject_id, c.id]));
       for (const sid of new Set(blocks.map((b) => b.subject_id))) {
         if (!map.has(sid)) {
-          const { data, error } = await supabase.from("class_subjects").insert({ class_id: classId, subject_id: sid }).select("id").single();
+          const { data, error } = await supabase
+            .from("class_subjects")
+            .insert({ class_id: classId, subject_id: sid, semester_number: cls?.semester ?? null })
+            .select("id")
+            .single();
           if (error) throw error;
           map.set(sid, data.id);
         }

@@ -53,27 +53,21 @@ export async function checkSemester(classId: string, semester: number): Promise<
 }
 
 /** Fecha o semestre ativo e ativa o próximo, vinculando as matérias dele. */
-export async function closeSemester(classId: string, courseId: string | null, semester: number, totalSemesters: number) {
-  const { error } = await supabase.from("class_semesters")
-    .update({ status: "concluido", closed_at: new Date().toISOString() })
-    .eq("class_id", classId).eq("semester_number", semester);
+export interface CloseSemesterResult {
+  finished: boolean;
+  semester: number;
+}
+
+export async function closeSemester(classId: string): Promise<CloseSemesterResult> {
+  const { data, error } = await supabase.rpc("close_semester", { p_class_id: classId });
   if (error) throw error;
-  const next = semester + 1;
-  if (next > totalSemesters) return { finished: true };
-  const { error: e2 } = await supabase.from("class_semesters").update({ status: "ativo" })
-    .eq("class_id", classId).eq("semester_number", next);
-  if (e2) throw e2;
-  await supabase.from("classes").update({ semester: next }).eq("id", classId);
-  if (courseId) {
-    const { data: crs } = await supabase.from("course_subjects").select("subject_id")
-      .eq("course_id", courseId).eq("semester_number", next);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (crs?.length) {
-      const { error: e3 } = await supabase.from("class_subjects").insert(
-        crs.map((c) => ({ class_id: classId, subject_id: c.subject_id, teacher_id: user?.id, semester_number: next }))
-      );
-      if (e3) throw e3;
-    }
-  }
-  return { finished: false };
+  return data as unknown as CloseSemesterResult;
+}
+
+/** Reabre o semestre anterior ao ativo (ou o último, se o curso terminou). */
+export async function reopenSemester(classId: string, semester?: number) {
+  const args = semester ? { p_class_id: classId, p_semester: semester } : { p_class_id: classId };
+  const { data, error } = await supabase.rpc("reopen_semester", args);
+  if (error) throw error;
+  return data as unknown as { semester: number };
 }
