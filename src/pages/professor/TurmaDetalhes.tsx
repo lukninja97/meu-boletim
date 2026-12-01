@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, BookOpen, Clock, GraduationCap, RotateCcw, TrendingUp, Users } from "lucide-react";
+import { ArrowLeft, BookOpen, GraduationCap, RotateCcw, Settings2, TrendingUp, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -92,6 +92,8 @@ const TurmaDetalhes = () => {
       ? subjects.filter((s) => s.teacherId === meId).map((s) => s.classSubjectId)
       : []
   );
+  const missingTeachers = subjects.filter((s) => !s.teacherId).length;
+  const needsSetup = isActiveSemester && (missingTeachers > 0 || schedule.length === 0);
   const scheduleBlocks: WeeklyScheduleBlock[] = schedule.map((block) => ({
     dayOfWeek: block.dayOfWeek,
     orderIndex: block.orderIndex,
@@ -224,6 +226,24 @@ const TurmaDetalhes = () => {
           </Card>
         )}
 
+        {needsSetup && (
+          <Card className="border-primary/40 bg-primary/5">
+            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+              <div>
+                <CardTitle>Complete a configuração do {activeSemester}º semestre</CardTitle>
+                <CardDescription>
+                  {missingTeachers > 0 && `${missingTeachers} matéria${missingTeachers === 1 ? "" : "s"} sem professor. `}
+                  {schedule.length === 0 && "O horário deste semestre ainda não foi montado. "}
+                  Defina os professores e o horário para liberar a chamada.
+                </CardDescription>
+              </div>
+              <Button onClick={() => navigate(`/professor/turmas/${classInfo.id}/semestre`)}>
+                <Settings2 className="mr-2 h-4 w-4" /> Definir professores e horário
+              </Button>
+            </CardHeader>
+          </Card>
+        )}
+
         <Tabs defaultValue="resumo" className="space-y-6">
           <TabsList>
             <TabsTrigger value="resumo">Resumo</TabsTrigger>
@@ -338,9 +358,9 @@ const TurmaDetalhes = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => navigate(`/professor/horarios?turma=${classInfo.id}`)}
+                onClick={() => navigate(`/professor/turmas/${classInfo.id}/semestre`)}
               >
-                <Clock className="mr-2 h-4 w-4" /> Editar horário
+                <Settings2 className="mr-2 h-4 w-4" /> Configurar semestre
               </Button>
             )}
           </CardHeader>

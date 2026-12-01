@@ -92,8 +92,20 @@ const AttendanceCall = ({ classId, classSelector, onSaved }: AttendanceCallProps
 
   const load = async () => {
     setLoading(true);
+    const { data: cls } = await supabase
+      .from("classes")
+      .select("semester")
+      .eq("id", classId)
+      .maybeSingle();
+    const semester = cls?.semester ?? 1;
     const [sch, enr, subs, cs] = await Promise.all([
-      supabase.from("class_schedules").select("*").eq("class_id", classId).eq("day_of_week", dow).order("order_index"),
+      supabase
+        .from("class_schedules")
+        .select("*")
+        .eq("class_id", classId)
+        .eq("semester_number", semester)
+        .eq("day_of_week", dow)
+        .order("order_index"),
       supabase.from("enrollments").select("student_id").eq("class_id", classId).eq("status", "active"),
       supabase.from("subjects").select("id,name,code"),
       activeClassSubjects(classId),

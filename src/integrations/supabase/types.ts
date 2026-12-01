@@ -66,6 +66,7 @@ export type Database = {
           id: string
           lessons_count: number
           order_index: number
+          semester_number: number | null
           subject_id: string
         }
         Insert: {
@@ -75,6 +76,7 @@ export type Database = {
           id?: string
           lessons_count?: number
           order_index?: number
+          semester_number?: number | null
           subject_id: string
         }
         Update: {
@@ -84,6 +86,7 @@ export type Database = {
           id?: string
           lessons_count?: number
           order_index?: number
+          semester_number?: number | null
           subject_id?: string
         }
         Relationships: [

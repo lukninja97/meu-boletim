@@ -11,6 +11,7 @@ import ProfessorDashboard from "./pages/professor/ProfessorDashboard";
 import Alunos from "./pages/professor/Alunos";
 import Turmas from "./pages/professor/Turmas";
 import TurmaDetalhes from "./pages/professor/TurmaDetalhes";
+import ConfigurarSemestre from "./pages/professor/ConfigurarSemestre";
 import Cursos from "./pages/professor/Cursos";
 import Materias from "./pages/professor/Materias";
 import Presenca from "./pages/professor/Presenca";
@@ -51,6 +52,7 @@ const App = () => (
           <Route path="/professor/alunos" element={<ProtectedRoute allow={["professor", "coordenador"]}><Alunos /></ProtectedRoute>} />
           <Route path="/professor/turmas" element={<ProtectedRoute allow={["professor", "coordenador"]}><Turmas /></ProtectedRoute>} />
           <Route path="/professor/turmas/:id" element={<ProtectedRoute allow={["professor", "coordenador"]}><TurmaDetalhes /></ProtectedRoute>} />
+          <Route path="/professor/turmas/:id/semestre" element={<ProtectedRoute allow={["professor", "coordenador"]}><ConfigurarSemestre /></ProtectedRoute>} />
           {/* Notas agora vivem nos detalhes da turma; mantém o link antigo funcionando */}
           <Route path="/professor/notas" element={<Navigate to="/professor/turmas" replace />} />
           <Route path="/professor/presenca" element={<ProtectedRoute allow={["professor", "coordenador"]}><Presenca /></ProtectedRoute>} />

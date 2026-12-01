@@ -63,12 +63,12 @@ const ProfessorDashboard = () => {
       const [{ data: schedules, error: scheduleError }, { data: classes, error: classesError }] = await Promise.all([
         supabase
           .from("class_schedules")
-          .select("class_id, subject_id, day_of_week, lessons_count, order_index")
+          .select("class_id, subject_id, semester_number, day_of_week, lessons_count, order_index")
           .in("class_id", classIds)
           .gt("lessons_count", 0)
           .order("day_of_week")
           .order("order_index"),
-        supabase.from("classes").select("id, name").in("id", classIds),
+        supabase.from("classes").select("id, name, semester").in("id", classIds),
       ]);
 
       const firstError = scheduleError || classesError;
@@ -79,7 +79,12 @@ const ProfessorDashboard = () => {
       }
 
       // 3) nomes das matérias e turmas
-      const subjectIds = Array.from(new Set((schedules ?? []).map((s) => s.subject_id)));
+      const classById = new Map((classes ?? []).map((c) => [c.id, c]));
+      // Só o horário do semestre ativo de cada turma entra na semana.
+      const activeSchedules = (schedules ?? []).filter(
+        (block) => block.semester_number == null || block.semester_number === classById.get(block.class_id)?.semester
+      );
+      const subjectIds = Array.from(new Set(activeSchedules.map((s) => s.subject_id)));
       const { data: subjects, error: subjectsError } = subjectIds.length
         ? await supabase.from("subjects").select("id, code, name").in("id", subjectIds)
         : { data: [], error: null };
@@ -91,11 +96,10 @@ const ProfessorDashboard = () => {
       }
 
       const subjectById = new Map((subjects ?? []).map((s) => [s.id, s]));
-      const classById = new Map((classes ?? []).map((c) => [c.id, c]));
       const mine = new Set((myLinks ?? []).map((l) => `${l.class_id}|${l.subject_id}`));
 
       setWeekBlocks(
-        (schedules ?? []).map((block) => {
+        activeSchedules.map((block) => {
           const subject = subjectById.get(block.subject_id);
           return {
             dayOfWeek: block.day_of_week,

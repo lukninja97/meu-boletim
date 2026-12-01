@@ -301,9 +301,17 @@ const Turmas = () => {
     setClosing(true);
     try {
       const r = await closeSemester(closeClass.id);
-      toast({ title: r.finished ? "Curso concluído pela turma!" : `${closeClass.semester}º semestre fechado. ${r.semester}º semestre ativo.` });
       setCloseClass(null);
       fetchClasses();
+      if (r.finished) {
+        toast({ title: "Curso concluído pela turma!" });
+      } else {
+        toast({
+          title: `${closeClass.semester}º semestre fechado. ${r.semester}º semestre ativo.`,
+          description: "Agora defina os professores e o horário das novas matérias.",
+        });
+        navigate(`/professor/turmas/${closeClass.id}/semestre`);
+      }
     } catch (e) {
       toast({ title: "Erro ao fechar semestre", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {

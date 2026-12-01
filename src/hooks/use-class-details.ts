@@ -111,6 +111,8 @@ export function useClassDetails(classId: string | undefined, semester?: number) 
         return;
       }
 
+      const shownSemester = semester ?? cls.semester;
+
       const [courseRes, semestersRes, linksRes, scheduleRes, enrollRes, authRes] = await Promise.all([
         cls.course_id
           ? supabase.from("courses").select("name, code, total_semesters").eq("id", cls.course_id).maybeSingle()
@@ -124,11 +126,12 @@ export function useClassDetails(classId: string | undefined, semester?: number) 
           .from("class_subjects")
           .select("id, subject_id, teacher_id, semester_number")
           .eq("class_id", cls.id)
-          .or(`semester_number.is.null,semester_number.eq.${semester ?? cls.semester}`),
+          .or(`semester_number.is.null,semester_number.eq.${shownSemester}`),
         supabase
           .from("class_schedules")
           .select("subject_id, day_of_week, lessons_count, order_index")
           .eq("class_id", cls.id)
+          .eq("semester_number", shownSemester)
           .gt("lessons_count", 0)
           .order("day_of_week")
           .order("order_index"),

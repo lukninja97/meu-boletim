@@ -91,9 +91,10 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 
 - **Minha semana** (home): horário de segunda a sexta (sábado só quando existe bloco) das turmas em que leciona, com destaque nas próprias aulas e clique para abrir os detalhes da turma.
 - **Alunos** (`/professor/alunos`): cadastrar aluno (nome, e-mail) e importar em lote por CSV/Excel (`nome`, `email`). Todos entram com a **senha padrão de primeiro acesso** e são obrigados a definir uma nova senha no primeiro login.
-- **Turmas** (`/professor/turmas`): criar turma a partir de um curso/semestre (as matérias da grade entram automaticamente), definir cidade/ano, matricular e remover alunos, vincular/desvincular matérias e escolher o professor responsável por cada uma, editar dados da turma. Mostra o status dos semestres, a checagem de pendências, o botão de **fechar semestre** e o de **reabrir** o semestre anterior (ou o último, quando o curso terminou).
-- **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis, horário da turma, seletor de **semestre** (o ativo ou um concluído, em modo somente leitura) e as abas **Alunos e notas** — matriz aluno × matéria com número de chamada fixo, nota única por matéria e percentual de falta, editável apenas nas matérias do professor logado — e **Presença**, com o lançamento de chamada da própria turma (mesma tela de `/professor/presenca`, sem precisar escolher a turma).
-- **Horários** (`/professor/horarios`): por turma e dia da semana, montar a ordem dos blocos de aula (matéria + quantidade de aulas, reordenáveis).
+- **Turmas** (`/professor/turmas`): criar turma a partir de um curso/semestre (as matérias da grade entram automaticamente), definir cidade/ano, matricular e remover alunos, vincular/desvincular matérias e escolher o professor responsável por cada uma, editar dados da turma. Mostra o status dos semestres, a checagem de pendências, o botão de **fechar semestre** e o de **reabrir** o semestre anterior (ou o último, quando o curso terminou). Ao fechar, o usuário é levado direto para a configuração do novo semestre.
+- **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis, horário da turma, seletor de **semestre** (o ativo ou um concluído, em modo somente leitura) e as abas **Alunos e notas** — matriz aluno × matéria com número de chamada fixo, nota única por matéria e percentual de falta, editável apenas nas matérias do professor logado — e **Presença**, com o lançamento de chamada da própria turma (mesma tela de `/professor/presenca`, sem precisar escolher a turma). Se o semestre ativo ainda não tem todos os professores e o horário, aparece um aviso com o atalho **Definir professores e horário**.
+- **Configurar semestre** (`/professor/turmas/:id/semestre`): depois do fechamento, define o professor de cada matéria do semestre ativo e monta o horário dele. Mostra um checklist (professores e carga semanal) e libera o retorno à turma quando os dois estão prontos. O horário dos semestres anteriores fica preservado.
+- **Horários** (`/professor/horarios`): por turma e semestre, montar a ordem dos blocos de aula (matéria + quantidade de aulas, reordenáveis).
 - **Presença** (`/professor/presenca`): a chamada é montada a partir do horário do dia selecionado; as faltas são lançadas por bloco, com atalhos para "presente o dia todo", "falta o dia todo", "chegou atrasado" e "saiu mais cedo". A data é escolhida em um calendário que marca com um ponto verde os dias em que a chamada da turma já foi salva (e avisa quando o dia selecionado já tem chamada). Uma chamada lançada no dia errado pode ser excluída com confirmação, removendo os registros daquele dia.
 - **Notas**: lançadas dentro dos detalhes da turma, na aba **Alunos e notas** (uma nota por matéria, sem tipo de avaliação nem data). O atalho antigo `/professor/notas` redireciona para a lista de turmas.
 - **Cursos/Matérias**: as telas são exclusivas do coordenador (a rota exige o papel; o dashboard do professor não expõe esses atalhos).
@@ -132,7 +133,8 @@ usuário. A autorização dos dados continua no RLS.
 | `/professor/alunos` | Alunos (CRUD + importação) | professor e coordenador |
 | `/professor/turmas` | Turmas, matrículas, matérias, fechamento | professor e coordenador |
 | `/professor/turmas/:id` | Detalhes da turma: progresso, professores, horário e notas | professor e coordenador |
-| `/professor/horarios` | Grade de horários por dia | professor e coordenador |
+| `/professor/turmas/:id/semestre` | Configurar professores e horário do semestre ativo | professor e coordenador |
+| `/professor/horarios` | Grade de horários por turma e semestre | professor e coordenador |
 | `/professor/presenca` | Chamada | professor (coordenador só visualiza) |
 | `/professor/notas` | Redireciona para `/professor/turmas` (notas agora ficam nos detalhes) | professor e coordenador |
 | `/professor/cursos` | Cursos e grade curricular | coordenador |
@@ -155,6 +157,7 @@ meu-boletim/
 │   ├── App.tsx                     # Rotas e providers
 │   ├── main.tsx                    # Bootstrap do React
 │   ├── index.css                   # Tokens/Tailwind + estilos globais
+│   ├── components/                 # AttendanceCall, ClassScheduleEditor, GradesMatrix etc.
 │   ├── components/ui/              # Componentes shadcn/ui (gerados)
 │   ├── hooks/                      # use-toast, use-mobile
 │   ├── integrations/supabase/
@@ -170,7 +173,8 @@ meu-boletim/
 │       ├── Auth.tsx, PrimeiroAcesso.tsx, ResetPassword.tsx, Dashboard.tsx, Index.tsx
 │       ├── coordenador/            # Painel + Professores
 │       ├── professor/              # Painel, Alunos, Turmas, Cursos, Matérias,
-│       │                           # Horários, Presença, Detalhes da turma
+│       │                           # Horários, Presença, Detalhes da turma,
+│       │                           # Configurar semestre
 │       └── aluno/                  # Painel com turmas + detalhes (notas e frequência)
 ├── supabase/
 │   ├── config.toml                 # project_id local e verify_jwt das funções
@@ -180,7 +184,7 @@ meu-boletim/
 │   │   ├── delete-student/
 │   │   ├── manage-staff/
 │   │   └── complete-first-access/
-│   ├── migrations/                 # Baseline consolidado (única trilha ativa)
+│   ├── migrations/                 # Baseline + migrações incrementais (RPCs, semestre, horário)
 │   ├── migrations_legacy/          # Histórico Lovable (não aplicar)
 │   └── tests/                      # Stubs do Supabase + testes de RLS
 ├── scripts/
@@ -210,7 +214,7 @@ Todas as tabelas ficam em `public` e usam UUID como PK.
 | `enrollments` | `student_id`, `class_id`, `status` (`active/inactive/completed`), `roll_number` | Matrículas |
 | `grades` | `student_id`, `class_subject_id`, `grade_value` (0–100), `observations` | Notas (uma por matéria) |
 | `attendance` | `student_id`, `class_subject_id`, `attendance_date`, `total_classes`, `missed_classes`, `present`, `status` | Frequência por dia/matéria |
-| `class_schedules` | `class_id`, `subject_id`, `day_of_week` (1–6), `lessons_count` (0–20), `order_index` | Blocos de aula por dia |
+| `class_schedules` | `class_id`, `subject_id`, `semester_number`, `day_of_week` (1–6), `lessons_count` (0–20), `order_index` | Blocos de aula por dia e semestre |
 
 Relações em resumo:
 
@@ -225,7 +229,7 @@ classes 1─N class_schedules   N─1 subjects
 user_roles N─1 profiles
 ```
 
-Índices úteis já criados: `user_id` de papéis, `student_id`/`class_id` de matrículas, `student_id` de notas e frequência, `class_id` de `class_subjects`, `class_schedules(class_id, day_of_week, order_index)`, além de índices únicos para notas (`student_id, class_subject_id`) e frequência (`student_id, class_subject_id, attendance_date`).
+Índices úteis já criados: `user_id` de papéis, `student_id`/`class_id` de matrículas, `student_id` de notas e frequência, `class_id` de `class_subjects`, `class_schedules(class_id, semester_number, day_of_week, order_index)`, além de índices únicos para notas (`student_id, class_subject_id`) e frequência (`student_id, class_subject_id, attendance_date`).
 
 ### RLS (resumo)
 
@@ -276,6 +280,8 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
 - O vínculo turma-matéria é único por `(class_id, subject_id, semester_number)`, então a mesma matéria pode se repetir em semestres diferentes sem quebrar o fechamento.
 - **Fechamento** (`close_semester`, transacional): cada matéria ativa precisa ter aulas dadas ≥ `total_lessons` (quando a carga horária existe) e nenhum aluno matriculado sem nota. A RPC valida tudo antes de gravar, marca o semestre atual como `concluido`, ativa o próximo, atualiza `classes.semester` e cria os vínculos de `class_subjects` do próximo semestre a partir da grade do curso. Matérias repetidas herdam o professor do semestre anterior; as demais ficam sem professor até o coordenador definir. No último semestre, o curso é considerado concluído.
 - **Reabertura** (`reopen_semester`): reabre o semestre anterior ao ativo (ou o último, quando o curso terminou), desde que o semestre seguinte não tenha notas nem chamadas. Remove os vínculos vazios do semestre seguinte, devolve o status para `pendente` e volta `classes.semester`.
+- **Pós-fechamento**: a UI leva direto para `/professor/turmas/:id/semestre`, onde se define o professor de cada nova matéria e se monta o horário do semestre. A tela de detalhes também mostra um aviso enquanto faltar professor ou horário.
+- O horário é versionado por `class_schedules.semester_number`: fechar o semestre não apaga o horário anterior, e a chamada do novo semestre só carrega os blocos dele.
 - Notas, presenças e aulas dadas do semestre concluído ficam preservadas. As telas de turma (professor e aluno) têm um seletor de semestre para consultá-las; semestre concluído é somente leitura e a aba Presença só é liberada após reabrir.
 
 ---
