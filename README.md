@@ -82,7 +82,7 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 
 - Cadastrar, editar (nome/e-mail) e excluir professores (e o primeiro coordenador do sistema) via `manage-staff`; a conta nasce com senha provisória e `must_change_password`.
 - Listar professores e ver quem ainda está "aguardando primeiro acesso".
-- Gerenciar o catálogo acadêmico: **cursos** (nome, sigla, total de semestres) e a **grade de cada semestre**; **matérias** (código, nome, carga horária, descrição).
+- Gerenciar o catálogo acadêmico: **cursos** (nome, sigla, total de semestres) e a **grade de cada semestre**, com as **horas da matéria em cada semestre** (a mesma matéria pode atravessar dois semestres); **matérias** (código, nome, carga horária, descrição).
 - Acompanhar (somente leitura) notas e presença — o lançamento é do professor.
 - **Gerenciar turmas** como o professor: criar/editar/excluir turma, vincular matérias, escolher o professor de cada uma e matricular alunos. (A turma criada pelo coordenador fica sem professor responsável até ele ser escolhido no seletor.)
 - **Gerenciar horários**: montar e alterar a ordem dos blocos de aula de cada turma/dia (mesma tela do professor).
@@ -205,12 +205,14 @@ Todas as tabelas ficam em `public` e usam UUID como PK.
 | --- | --- | --- |
 | `profiles` | `id` (= `auth.users.id`), `full_name`, `avatar_url` | Perfil exibido na UI; criado por trigger no signup |
 | `user_roles` | `user_id`, `role` (`coordenador/professor/aluno`) | Papéis; único por (`user_id`, `role`) |
-| `courses` | `name`, `code`, `total_semesters` | Curso e duração |
-| `course_subjects` | `course_id`, `semester_number`, `subject_id` | Grade curricular por semestre |
+| `courses` | `name`, `code`, `total_semesters`, `total_hours`, `eixo_tecnologico`, `habilitation` | Curso e duração |
+| `course_subjects` | `course_id`, `semester_number`, `subject_id`, `workload_hours` | Grade curricular por semestre (horas do semestre na matéria) |
 | `subjects` | `code` (único), `name`, `description`, `workload_hours`, `total_lessons` (gerado) | Catálogo de matérias |
+| `subject_capabilities` | `subject_id`, `kind` (`basica/tecnica/socioemocional`), `position`, `description` | Capacidades do plano de curso |
+| `course_plan_imports` | `course_id`, `file_name`, `file_hash`, `ucs_count`, `warnings`, `imported_by` | Histórico de importações do plano de curso |
 | `classes` | `name`, `year`, `semester` (1–12), `course_id`, `city`, `teacher_id`, `course` (legado) | Turmas |
 | `class_semesters` | `class_id`, `semester_number`, `status` (`pendente/ativo/concluido`), `closed_at` | Progresso do curso dentro da turma (um ativo por turma) |
-| `class_subjects` | `class_id`, `subject_id`, `semester_number`, `teacher_id` | Vínculo turma ↔ matéria (e professor responsável) |
+| `class_subjects` | `class_id`, `subject_id`, `semester_number`, `teacher_id`, `workload_hours` | Vínculo turma ↔ matéria (e professor responsável) |
 | `enrollments` | `student_id`, `class_id`, `status` (`active/inactive/completed`), `roll_number` | Matrículas |
 | `grades` | `student_id`, `class_subject_id`, `grade_value` (0–100), `observations` | Notas (uma por matéria) |
 | `attendance` | `student_id`, `class_subject_id`, `attendance_date`, `total_classes`, `missed_classes`, `present`, `status` | Frequência por dia/matéria |
@@ -240,6 +242,8 @@ user_roles N─1 profiles
 | `classes` | vê as turmas em que está matriculado | gerencia | gerencia |
 | `subjects` | vê | vê | gerencia |
 | `courses` / `course_subjects` | vê | vê | gerencia |
+| `subject_capabilities` | vê | vê | gerencia |
+| `course_plan_imports` | — | — | gerencia |
 | `class_subjects` | vê as da sua turma | gerencia | gerencia |
 | `class_semesters` | vê os da sua turma | gerencia | gerencia |
 | `enrollments` | vê as próprias | gerencia | gerencia |
@@ -262,6 +266,12 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
 
 **Carga horária**
 - `total_lessons = round(workload_hours * 60 / 45)` — cada aula tem **45 minutos** (`src/lib/workload.ts`).
+- A carga também existe **por semestre**: `course_subjects.workload_hours` e
+  `class_subjects.workload_hours`. Uma matéria pode atravessar dois semestres (no curso DEV,
+  `PEND` 75+75, `PPDM` 60+60, `PSOF2` 45+45). Quando o vínculo tem `workload_hours`, ela manda;
+  quando não, vale o total da matéria (`semesterLessons` em `src/lib/workload.ts`).
+- O trigger `class_subjects_fill_workload` copia a carga da grade ao criar o vínculo, para
+  nenhum caminho (tela, chamada, fechamento) ficar sem ela.
 
 **Frequência**
 - Percentual de ausência = `faltas / aulas dadas na matéria` (chamadas registradas). Usar a carga total distorcia o número no começo do semestre.
@@ -278,7 +288,7 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
 **Semestre**
 - Toda turma nasce no 1º semestre do curso; `class_semesters` é criado para todos os semestres do curso, com apenas um `ativo` por turma.
 - O vínculo turma-matéria é único por `(class_id, subject_id, semester_number)`, então a mesma matéria pode se repetir em semestres diferentes sem quebrar o fechamento.
-- **Fechamento** (`close_semester`, transacional): cada matéria ativa precisa ter aulas dadas ≥ `total_lessons` (quando a carga horária existe) e nenhum aluno matriculado sem nota. A RPC valida tudo antes de gravar, marca o semestre atual como `concluido`, ativa o próximo, atualiza `classes.semester` e cria os vínculos de `class_subjects` do próximo semestre a partir da grade do curso. Matérias repetidas herdam o professor do semestre anterior; as demais ficam sem professor até o coordenador definir. No último semestre, o curso é considerado concluído.
+- **Fechamento** (`close_semester`, transacional): cada matéria ativa precisa ter aulas dadas ≥ as aulas da carga **do semestre** (`coalesce(vinculo.workload_hours, materia.workload_hours)`) e nenhum aluno matriculado sem nota. A RPC valida tudo antes de gravar, marca o semestre atual como `concluido`, ativa o próximo, atualiza `classes.semester` e cria os vínculos de `class_subjects` do próximo semestre a partir da grade do curso, levando junto a carga do semestre. Matérias repetidas herdam o professor do semestre anterior; as demais ficam sem professor até o coordenador definir. No último semestre, o curso é considerado concluído.
 - **Reabertura** (`reopen_semester`): reabre o semestre anterior ao ativo (ou o último, quando o curso terminou), desde que o semestre seguinte não tenha notas nem chamadas. Remove os vínculos vazios do semestre seguinte, devolve o status para `pendente` e volta `classes.semester`.
 - **Pós-fechamento**: a UI leva direto para `/professor/turmas/:id/semestre`, onde se define o professor de cada nova matéria e se monta o horário do semestre. A tela de detalhes também mostra um aviso enquanto faltar professor ou horário.
 - O horário é versionado por `class_schedules.semester_number`: fechar o semestre não apaga o horário anterior, e a chamada do novo semestre só carrega os blocos dele.

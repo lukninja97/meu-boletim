@@ -26,7 +26,12 @@ interface Class {
   city: string | null;
 }
 interface Course { id: string; name: string; code: string; total_semesters: number }
-interface CourseSubject { course_id: string; semester_number: number; subject_id: string }
+interface CourseSubject {
+  course_id: string;
+  semester_number: number;
+  subject_id: string;
+  workload_hours: number | null;
+}
 
 interface Subject { id: string; name: string; code: string; }
 
@@ -108,7 +113,7 @@ const Turmas = () => {
       supabase.from("subjects").select("id, name, code").order("name"),
       supabase.from("class_subjects").select("id, class_id, subject_id, semester_number, teacher_id"),
       supabase.from("courses").select("id, name, code, total_semesters").order("name"),
-      supabase.from("course_subjects").select("course_id, semester_number, subject_id"),
+      supabase.from("course_subjects").select("course_id, semester_number, subject_id, workload_hours"),
       supabase.from("user_roles").select("user_id").eq("role", "aluno"),
     ]);
     const { data: { user: cu } } = await supabase.auth.getUser();
@@ -139,6 +144,12 @@ const Turmas = () => {
     setClassSubjects(cs || []);
     setLoading(false);
   };
+
+  // Carga do semestre definida na grade do curso (null = usar o total da matéria).
+  const gradeHours = (courseId: string | null | undefined, semester: number, sid: string) =>
+    courseSubjects.find(
+      (cs) => cs.course_id === courseId && cs.semester_number === semester && cs.subject_id === sid
+    )?.workload_hours ?? null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -189,7 +200,13 @@ const Turmas = () => {
 
     if (!error && created && selectedSubjects.length > 0) {
       const { error: csError } = await supabase.from("class_subjects").insert(
-        selectedSubjects.map((sid) => ({ class_id: created.id, subject_id: sid, teacher_id: subjectTeachers[sid] || (meIsProfessor ? user?.id : null), semester_number: 1 }))
+        selectedSubjects.map((sid) => ({
+          class_id: created.id,
+          subject_id: sid,
+          teacher_id: subjectTeachers[sid] || (meIsProfessor ? user?.id : null),
+          semester_number: 1,
+          workload_hours: gradeHours(formData.course_id, 1, sid),
+        }))
       );
       if (csError) toast({ title: "Erro ao vincular matérias", description: csError.message, variant: "destructive" });
     }
@@ -241,7 +258,13 @@ const Turmas = () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (toAdd.length) {
       const { error } = await supabase.from("class_subjects").insert(
-        toAdd.map((sid) => ({ class_id: subjectsClass.id, subject_id: sid, teacher_id: editTeachers[sid] || (meIsProfessor ? user?.id : null), semester_number: subjectsClass.semester }))
+        toAdd.map((sid) => ({
+          class_id: subjectsClass.id,
+          subject_id: sid,
+          teacher_id: editTeachers[sid] || (meIsProfessor ? user?.id : null),
+          semester_number: subjectsClass.semester,
+          workload_hours: gradeHours(subjectsClass.course_id, subjectsClass.semester, sid),
+        }))
       );
       if (error) return toast({ title: "Erro ao vincular", description: error.message, variant: "destructive" });
     }

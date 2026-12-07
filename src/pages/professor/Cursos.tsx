@@ -15,8 +15,14 @@ import { toast } from "@/hooks/use-toast";
 import { useRoles } from "@/hooks/use-roles";
 
 interface Course { id: string; name: string; code: string; total_semesters: number }
-interface Subject { id: string; name: string; code: string }
-interface CourseSubject { id: string; course_id: string; semester_number: number; subject_id: string }
+interface Subject { id: string; name: string; code: string; workload_hours: number | null }
+interface CourseSubject {
+  id: string;
+  course_id: string;
+  semester_number: number;
+  subject_id: string;
+  workload_hours: number | null;
+}
 
 const emptyForm = { name: "", code: "", total_semesters: 2 };
 
@@ -30,13 +36,17 @@ const Cursos = () => {
   const [editing, setEditing] = useState<Course | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [grid, setGrid] = useState<Record<number, string[]>>({});
+  // Horas por semestre, chave `${semestre}:${matéria}`. Vazio = usar o total da matéria.
+  const [hours, setHours] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   const load = async () => {
     const [{ data: c }, { data: s }, { data: l }] = await Promise.all([
       supabase.from("courses").select("id, name, code, total_semesters").order("name"),
-      supabase.from("subjects").select("id, name, code").order("name"),
-      supabase.from("course_subjects").select("id, course_id, semester_number, subject_id"),
+      supabase.from("subjects").select("id, name, code, workload_hours").order("name"),
+      supabase
+        .from("course_subjects")
+        .select("id, course_id, semester_number, subject_id, workload_hours"),
     ]);
     setCourses(c || []);
     setSubjects(s || []);
@@ -45,20 +55,52 @@ const Cursos = () => {
 
   useEffect(() => { load(); }, []);
 
-  const openNew = () => { setEditing(null); setForm(emptyForm); setGrid({}); setOpen(true); };
+  const subjectTotal = (sid: string) => subjects.find((x) => x.id === sid)?.workload_hours ?? null;
+  const hourKey = (sem: number, sid: string) => `${sem}:${sid}`;
+
+  const openNew = () => {
+    setEditing(null);
+    setForm(emptyForm);
+    setGrid({});
+    setHours({});
+    setOpen(true);
+  };
+
   const openEdit = (c: Course) => {
     setEditing(c);
     setForm({ name: c.name, code: c.code, total_semesters: c.total_semesters });
     const g: Record<number, string[]> = {};
-    links.filter((l) => l.course_id === c.id).forEach((l) => { (g[l.semester_number] ||= []).push(l.subject_id); });
+    const h: Record<string, string> = {};
+    links.filter((l) => l.course_id === c.id).forEach((l) => {
+      (g[l.semester_number] ||= []).push(l.subject_id);
+      h[hourKey(l.semester_number, l.subject_id)] = String(l.workload_hours ?? subjectTotal(l.subject_id) ?? "");
+    });
     setGrid(g);
+    setHours(h);
     setOpen(true);
   };
 
   const toggle = (sem: number, sid: string) => {
     const cur = grid[sem] || [];
-    setGrid({ ...grid, [sem]: cur.includes(sid) ? cur.filter((x) => x !== sid) : [...cur, sid] });
+    const key = hourKey(sem, sid);
+    if (cur.includes(sid)) {
+      const nextHours = { ...hours };
+      delete nextHours[key];
+      setHours(nextHours);
+      setGrid({ ...grid, [sem]: cur.filter((x) => x !== sid) });
+    } else {
+      setHours({ ...hours, [key]: String(subjectTotal(sid) ?? "") });
+      setGrid({ ...grid, [sem]: [...cur, sid] });
+    }
   };
+
+  const parseHours = (value: string | undefined) => {
+    const n = Number((value ?? "").replace(",", "."));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+
+  const semesterHours = (sem: number) =>
+    (grid[sem] || []).reduce((sum, sid) => sum + (parseHours(hours[hourKey(sem, sid)]) ?? 0), 0);
 
   const save = async () => {
     if (!form.name.trim() || !form.code.trim() || form.total_semesters < 1) {
@@ -74,15 +116,39 @@ const Cursos = () => {
       if (error || !data) { setSaving(false); return toast({ title: "Erro ao criar", description: error?.message, variant: "destructive" }); }
       courseId = data.id;
     }
-    const wanted: { semester_number: number; subject_id: string }[] = [];
-    for (let s = 1; s <= form.total_semesters; s++) (grid[s] || []).forEach((sid) => wanted.push({ semester_number: s, subject_id: sid }));
+    const wanted: { semester_number: number; subject_id: string; workload_hours: number | null }[] = [];
+    for (let s = 1; s <= form.total_semesters; s++) {
+      (grid[s] || []).forEach((sid) =>
+        wanted.push({
+          semester_number: s,
+          subject_id: sid,
+          workload_hours: parseHours(hours[hourKey(s, sid)]),
+        })
+      );
+    }
     const current = links.filter((l) => l.course_id === courseId);
     const toRemove = current.filter((c) => !wanted.some((w) => w.semester_number === c.semester_number && w.subject_id === c.subject_id));
     const toAdd = wanted.filter((w) => !current.some((c) => w.semester_number === c.semester_number && w.subject_id === c.subject_id));
+    const toUpdate = wanted
+      .map((w) => ({
+        wanted: w,
+        link: current.find((c) => c.semester_number === w.semester_number && c.subject_id === w.subject_id),
+      }))
+      .filter((row) => row.link && (row.link.workload_hours ?? null) !== row.wanted.workload_hours);
     if (toRemove.length) await supabase.from("course_subjects").delete().in("id", toRemove.map((r) => r.id));
     if (toAdd.length) {
       const { error } = await supabase.from("course_subjects").insert(toAdd.map((a) => ({ ...a, course_id: courseId! })));
       if (error) toast({ title: "Erro na grade", description: error.message, variant: "destructive" });
+    }
+    for (const row of toUpdate) {
+      const { error } = await supabase
+        .from("course_subjects")
+        .update({ workload_hours: row.wanted.workload_hours })
+        .eq("id", row.link!.id);
+      if (error) {
+        toast({ title: "Erro na carga horária", description: error.message, variant: "destructive" });
+        break;
+      }
     }
     setSaving(false);
     setOpen(false);
@@ -139,7 +205,10 @@ const Cursos = () => {
                           <div key={s} className="flex flex-wrap items-center gap-1 text-sm">
                             <span className="text-muted-foreground w-10">{s}º:</span>
                             {links.filter((l) => l.course_id === c.id && l.semester_number === s).map((l) => (
-                              <Badge key={l.id} variant="secondary">{subjects.find((x) => x.id === l.subject_id)?.code}</Badge>
+                              <Badge key={l.id} variant="secondary">
+                                {subjects.find((x) => x.id === l.subject_id)?.code}
+                                {l.workload_hours != null ? ` (${l.workload_hours}h)` : ""}
+                              </Badge>
                             ))}
                           </div>
                         ))}
@@ -183,19 +252,54 @@ const Cursos = () => {
             <Tabs defaultValue="1">
               <TabsList className="flex-wrap h-auto">
                 {semesters.map((s) => (
-                  <TabsTrigger key={s} value={String(s)}>{s}º Semestre ({(grid[s] || []).length})</TabsTrigger>
+                  <TabsTrigger key={s} value={String(s)}>
+                    {s}º Semestre ({(grid[s] || []).length}) · {semesterHours(s)}h
+                  </TabsTrigger>
                 ))}
               </TabsList>
               {semesters.map((s) => (
                 <TabsContent key={s} value={String(s)}>
+                  <p className="text-xs text-muted-foreground mb-2">
+                    A mesma matéria pode aparecer em mais de um semestre (matéria que atravessa semestres).
+                    Nesse caso, ajuste as horas de cada semestre para somarem a carga do curso.
+                  </p>
                   <div className="max-h-64 overflow-y-auto border rounded p-2 space-y-1">
                     {subjects.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma matéria cadastrada</p>}
-                    {subjects.map((sub) => (
-                      <label key={sub.id} className="flex items-center gap-2 text-sm cursor-pointer p-1 rounded hover:bg-muted">
-                        <Checkbox checked={(grid[s] || []).includes(sub.id)} onCheckedChange={() => toggle(s, sub.id)} />
-                        {sub.name} <span className="text-muted-foreground">({sub.code})</span>
-                      </label>
-                    ))}
+                    {subjects.map((sub) => {
+                      const checked = (grid[s] || []).includes(sub.id);
+                      const occurrences = Object.values(grid).filter((list) => list.includes(sub.id)).length;
+                      return (
+                        <div key={sub.id} className="flex items-center gap-2 text-sm p-1 rounded hover:bg-muted">
+                          <Checkbox
+                            id={`sub-${s}-${sub.id}`}
+                            checked={checked}
+                            onCheckedChange={() => toggle(s, sub.id)}
+                          />
+                          <Label htmlFor={`sub-${s}-${sub.id}`} className="flex-1 cursor-pointer font-normal">
+                            {sub.name} <span className="text-muted-foreground">({sub.code})</span>
+                            {sub.workload_hours != null && (
+                              <span className="text-muted-foreground"> · {sub.workload_hours}h no curso</span>
+                            )}
+                          </Label>
+                          {checked && (
+                            <div className="flex items-center gap-1">
+                              <Input
+                                className="h-8 w-20"
+                                type="number"
+                                min={1}
+                                aria-label={`Horas de ${sub.code} no ${s}º semestre`}
+                                value={hours[hourKey(s, sub.id)] ?? ""}
+                                onChange={(e) => setHours({ ...hours, [hourKey(s, sub.id)]: e.target.value })}
+                              />
+                              <span className="text-muted-foreground">h</span>
+                              {occurrences > 1 && (
+                                <span className="text-[11px] text-muted-foreground">neste semestre</span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </TabsContent>
               ))}

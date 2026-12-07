@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { semesterLessons } from "@/lib/workload";
 
 export interface ClassInfo {
   id: string;
@@ -124,7 +125,7 @@ export function useClassDetails(classId: string | undefined, semester?: number) 
           .order("semester_number"),
         supabase
           .from("class_subjects")
-          .select("id, subject_id, teacher_id, semester_number")
+          .select("id, subject_id, teacher_id, semester_number, workload_hours")
           .eq("class_id", cls.id)
           .or(`semester_number.is.null,semester_number.eq.${shownSemester}`),
         supabase
@@ -223,7 +224,7 @@ export function useClassDetails(classId: string | undefined, semester?: number) 
             subjectId: link.subject_id,
             code: subject?.code ?? "?",
             name: subject?.name ?? "Matéria",
-            requiredLessons: subject?.total_lessons ?? null,
+            requiredLessons: semesterLessons(link.workload_hours, subject?.total_lessons),
             taughtLessons: taughtByLink.get(link.id) ?? 0,
             teacherId: link.teacher_id,
             teacherName: link.teacher_id ? teacherById.get(link.teacher_id)?.full_name ?? null : null,

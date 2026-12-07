@@ -149,6 +149,7 @@ export type Database = {
           semester_number: number | null
           subject_id: string
           teacher_id: string | null
+          workload_hours: number | null
         }
         Insert: {
           class_id: string
@@ -157,6 +158,7 @@ export type Database = {
           semester_number?: number | null
           subject_id: string
           teacher_id?: string | null
+          workload_hours?: number | null
         }
         Update: {
           class_id?: string
@@ -165,6 +167,7 @@ export type Database = {
           semester_number?: number | null
           subject_id?: string
           teacher_id?: string | null
+          workload_hours?: number | null
         }
         Relationships: [
           {
@@ -230,6 +233,47 @@ export type Database = {
           },
         ]
       }
+      course_plan_imports: {
+        Row: {
+          course_id: string
+          created_at: string | null
+          file_hash: string | null
+          file_name: string
+          id: string
+          imported_by: string | null
+          ucs_count: number
+          warnings: Json
+        }
+        Insert: {
+          course_id: string
+          created_at?: string | null
+          file_hash?: string | null
+          file_name: string
+          id?: string
+          imported_by?: string | null
+          ucs_count?: number
+          warnings?: Json
+        }
+        Update: {
+          course_id?: string
+          created_at?: string | null
+          file_hash?: string | null
+          file_name?: string
+          id?: string
+          imported_by?: string | null
+          ucs_count?: number
+          warnings?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_plan_imports_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       course_subjects: {
         Row: {
           course_id: string
@@ -237,6 +281,7 @@ export type Database = {
           id: string
           semester_number: number
           subject_id: string
+          workload_hours: number | null
         }
         Insert: {
           course_id: string
@@ -244,6 +289,7 @@ export type Database = {
           id?: string
           semester_number: number
           subject_id: string
+          workload_hours?: number | null
         }
         Update: {
           course_id?: string
@@ -251,6 +297,7 @@ export type Database = {
           id?: string
           semester_number?: number
           subject_id?: string
+          workload_hours?: number | null
         }
         Relationships: [
           {
@@ -273,22 +320,31 @@ export type Database = {
         Row: {
           code: string
           created_at: string | null
+          eixo_tecnologico: string | null
+          habilitation: string | null
           id: string
           name: string
+          total_hours: number | null
           total_semesters: number
         }
         Insert: {
           code: string
           created_at?: string | null
+          eixo_tecnologico?: string | null
+          habilitation?: string | null
           id?: string
           name: string
+          total_hours?: number | null
           total_semesters?: number
         }
         Update: {
           code?: string
           created_at?: string | null
+          eixo_tecnologico?: string | null
+          habilitation?: string | null
           id?: string
           name?: string
+          total_hours?: number | null
           total_semesters?: number
         }
         Relationships: []
@@ -389,6 +445,41 @@ export type Database = {
           updated_at?: string | null
         }
         Relationships: []
+      }
+      subject_capabilities: {
+        Row: {
+          created_at: string | null
+          description: string
+          id: string
+          kind: "basica" | "tecnica" | "socioemocional"
+          position: number
+          subject_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          description: string
+          id?: string
+          kind: "basica" | "tecnica" | "socioemocional"
+          position: number
+          subject_id: string
+        }
+        Update: {
+          created_at?: string | null
+          description?: string
+          id?: string
+          kind?: "basica" | "tecnica" | "socioemocional"
+          position?: number
+          subject_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subject_capabilities_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       subjects: {
         Row: {
@@ -492,6 +583,12 @@ export type Database = {
           p_semester?: number
         }
         Returns: Json
+      }
+      workload_lessons: {
+        Args: {
+          p_hours: number
+        }
+        Returns: number
       }
     }
     Enums: {

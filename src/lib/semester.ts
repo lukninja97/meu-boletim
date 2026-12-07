@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { semesterLessons } from "@/lib/workload";
 
 /** Matérias da turma no semestre ativo (vínculos sem semestre contam sempre). */
 export async function activeClassSubjects(classId: string) {
@@ -25,7 +26,7 @@ export function subjectReady(s: SubjectCheck) {
 
 export async function checkSemester(classId: string, semester: number): Promise<SubjectCheck[]> {
   const [{ data: cs }, { data: enr }] = await Promise.all([
-    supabase.from("class_subjects").select("id, subject_id").eq("class_id", classId)
+    supabase.from("class_subjects").select("id, subject_id, workload_hours").eq("class_id", classId)
       .or(`semester_number.is.null,semester_number.eq.${semester}`),
     supabase.from("enrollments").select("student_id").eq("class_id", classId),
   ]);
@@ -46,7 +47,7 @@ export async function checkSemester(classId: string, semester: number): Promise<
       code: s?.code ?? "?",
       name: s?.name ?? "",
       taught: (taught ?? []).find((t) => t.class_subject_id === l.id)?.taught_lessons ?? 0,
-      required: s?.total_lessons ?? null,
+      required: semesterLessons(l.workload_hours, s?.total_lessons),
       missingGrades: studentIds.filter((id) => !graded.has(id)).map((id) => profs?.find((p) => p.id === id)?.full_name ?? "Aluno"),
     };
   });
