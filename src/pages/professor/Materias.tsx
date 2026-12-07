@@ -22,6 +22,7 @@ interface Subject {
   code: string;
   description: string | null;
   workload_hours: number | null;
+  min_desirable_percent: number;
   total_lessons: number | null;
 }
 
@@ -59,9 +60,11 @@ const Materias = () => {
     code: "",
     description: "",
     workload_hours: "",
+    min_desirable_percent: "60",
   });
   const [editing, setEditing] = useState<Subject | null>(null);
   const [editHours, setEditHours] = useState("");
+  const [editMinDesirable, setEditMinDesirable] = useState("60");
   const [viewing, setViewing] = useState<Subject | null>(null);
   const [capabilities, setCapabilities] = useState<Capability[]>([]);
   const [capsLoading, setCapsLoading] = useState(false);
@@ -119,11 +122,22 @@ const Materias = () => {
       toast({ title: "Informe uma carga horária válida", variant: "destructive" });
       return;
     }
-    const { error } = await supabase.from("subjects").update({ workload_hours: h }).eq("id", editing.id);
+    const min = parseInt(editMinDesirable);
+    if (Number.isNaN(min) || min < 0 || min > 100) {
+      toast({
+        title: "Informe um mínimo de desejáveis entre 0 e 100",
+        variant: "destructive",
+      });
+      return;
+    }
+    const { error } = await supabase
+      .from("subjects")
+      .update({ workload_hours: h, min_desirable_percent: min })
+      .eq("id", editing.id);
     if (error) {
       toast({ title: "Erro ao salvar", description: error.message, variant: "destructive" });
     } else {
-      toast({ title: "Carga horária atualizada" });
+      toast({ title: "Matéria atualizada" });
       setEditing(null);
       fetchSubjects();
     }
@@ -160,6 +174,9 @@ const Materias = () => {
       code: formData.code,
       description: formData.description || null,
       workload_hours: parseInt(formData.workload_hours),
+      min_desirable_percent: Number.isNaN(parseInt(formData.min_desirable_percent))
+        ? 60
+        : parseInt(formData.min_desirable_percent),
     });
 
     if (error) {
@@ -173,7 +190,7 @@ const Materias = () => {
         title: "Matéria criada com sucesso!",
       });
       setOpen(false);
-      setFormData({ name: "", code: "", description: "", workload_hours: "" });
+      setFormData({ name: "", code: "", description: "", workload_hours: "", min_desirable_percent: "60" });
       fetchSubjects();
     }
   };
@@ -270,6 +287,20 @@ const Materias = () => {
                     )}
                   </div>
                   <div>
+                    <Label htmlFor="min-desirable">Desejáveis mínimos para atingir a capacidade (%)</Label>
+                    <Input
+                      id="min-desirable"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={formData.min_desirable_percent}
+                      onChange={(e) => setFormData({ ...formData, min_desirable_percent: e.target.value })}
+                    />
+                    <p className="text-sm text-muted-foreground mt-1">
+                      0 = basta cumprir os críticos; 100 = todos os desejáveis.
+                    </p>
+                  </div>
+                  <div>
                     <Label htmlFor="description">Descrição</Label>
                     <Textarea
                       id="description"
@@ -349,7 +380,7 @@ const Materias = () => {
                         variant="ghost"
                         size="icon"
                         aria-label="Editar carga horária"
-                        onClick={() => { setEditing(subject); setEditHours(String(subject.workload_hours ?? "")); }}
+                        onClick={() => { setEditing(subject); setEditHours(String(subject.workload_hours ?? "")); setEditMinDesirable(String(subject.min_desirable_percent ?? 60)); }}
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>
@@ -377,17 +408,33 @@ const Materias = () => {
         <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Carga Horária</DialogTitle>
+              <DialogTitle>Configurar matéria</DialogTitle>
               <DialogDescription>{editing?.name}</DialogDescription>
             </DialogHeader>
-            <div className="space-y-2">
-              <Label htmlFor="edit-hours">Carga Horária (horas)</Label>
-              <Input id="edit-hours" type="number" min={1} value={editHours} onChange={(e) => setEditHours(e.target.value)} />
-              {Number(editHours) > 0 && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-hours">Carga Horária (horas)</Label>
+                <Input id="edit-hours" type="number" min={1} value={editHours} onChange={(e) => setEditHours(e.target.value)} />
+                {Number(editHours) > 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    Equivale a <strong>{lessonsFromHours(Number(editHours))} aulas</strong> de 45 minutos
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-min-desirable">Desejáveis mínimos para atingir a capacidade (%)</Label>
+                <Input
+                  id="edit-min-desirable"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={editMinDesirable}
+                  onChange={(e) => setEditMinDesirable(e.target.value)}
+                />
                 <p className="text-sm text-muted-foreground">
-                  Equivale a <strong>{lessonsFromHours(Number(editHours))} aulas</strong> de 45 minutos
+                  0 = basta cumprir os críticos; 100 = todos os desejáveis.
                 </p>
-              )}
+              </div>
             </div>
             <Button onClick={saveHours} className="w-full">Salvar</Button>
           </DialogContent>
@@ -412,7 +459,8 @@ const Materias = () => {
             <p className="text-sm text-muted-foreground">
               Cada capacidade precisa de pelo menos um critério. O critério{" "}
               <strong>Crítico</strong> é obrigatório: se não for atendido, a capacidade não é
-              atingida.
+              atingida. Para atingir a capacidade, também é preciso cumprir{" "}
+              <strong>{viewing?.min_desirable_percent ?? 60}%</strong> dos critérios desejáveis.
             </p>
             {capsLoading ? (
               <p className="text-sm text-muted-foreground">Carregando...</p>

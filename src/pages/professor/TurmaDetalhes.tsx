@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import WeeklySchedule, { type WeeklyScheduleBlock } from "@/components/WeeklySchedule";
 import GradesMatrix from "@/components/GradesMatrix";
+import CriteriaAssessment from "@/components/CriteriaAssessment";
 import AttendanceCall from "@/components/AttendanceCall";
 import { reopenSemester } from "@/lib/semester";
 import { toast } from "@/hooks/use-toast";
@@ -248,6 +249,7 @@ const TurmaDetalhes = () => {
           <TabsList>
             <TabsTrigger value="resumo">Resumo</TabsTrigger>
             <TabsTrigger value="notas">Alunos e notas ({students.length})</TabsTrigger>
+            <TabsTrigger value="criterios">Critérios e nota</TabsTrigger>
             <TabsTrigger value="presenca">Presença</TabsTrigger>
           </TabsList>
 
@@ -388,6 +390,26 @@ const TurmaDetalhes = () => {
                   students={students}
                   editableSubjectIds={editableSubjectIds}
                   onSaved={reload}
+                />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="criterios">
+            <Card>
+              <CardHeader>
+                <CardTitle>Critérios e nota</CardTitle>
+                <CardDescription>
+                  Avalie cada critério por aluno. A capacidade é atingida quando todos os
+                  critérios críticos e o mínimo de desejáveis forem cumpridos; a nota da matéria
+                  é a porcentagem de capacidades atingidas.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <CriteriaAssessment
+                  subjects={subjects}
+                  editableSubjectIds={editableSubjectIds}
+                  onGradesChanged={reload}
                 />
               </CardContent>
             </Card>

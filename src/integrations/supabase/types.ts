@@ -384,6 +384,51 @@ export type Database = {
         }
         Relationships: []
       }
+      criterion_assessments: {
+        Row: {
+          assessed_at: string
+          assessed_by: string | null
+          class_subject_id: string
+          criterion_id: string
+          id: string
+          met: boolean
+          student_id: string
+        }
+        Insert: {
+          assessed_at?: string
+          assessed_by?: string | null
+          class_subject_id: string
+          criterion_id: string
+          id?: string
+          met?: boolean
+          student_id: string
+        }
+        Update: {
+          assessed_at?: string
+          assessed_by?: string | null
+          class_subject_id?: string
+          criterion_id?: string
+          id?: string
+          met?: boolean
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "criterion_assessments_class_subject_id_fkey"
+            columns: ["class_subject_id"]
+            isOneToOne: false
+            referencedRelation: "class_subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "criterion_assessments_criterion_id_fkey"
+            columns: ["criterion_id"]
+            isOneToOne: false
+            referencedRelation: "capability_criteria"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       enrollments: {
         Row: {
           class_id: string
@@ -529,6 +574,7 @@ export type Database = {
           created_at: string | null
           description: string | null
           id: string
+          min_desirable_percent: number
           name: string
           total_lessons: number | null
           workload_hours: number | null
@@ -538,6 +584,7 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           id?: string
+          min_desirable_percent?: number
           name: string
           total_lessons?: number | null
           workload_hours?: number | null
@@ -547,6 +594,7 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           id?: string
+          min_desirable_percent?: number
           name?: string
           total_lessons?: number | null
           workload_hours?: number | null
@@ -587,6 +635,71 @@ export type Database = {
       }
     }
     Functions: {
+      class_criteria_summary: {
+        Args: {
+          p_class_subject_id: string
+        }
+        Returns: {
+          student_id: string
+          full_name: string
+          roll_number: number | null
+          capabilities_total: number
+          capabilities_attained: number
+          criteria_total: number
+          criteria_met: number
+          grade: number | null
+        }[]
+      }
+      generate_grades_from_criteria: {
+        Args: {
+          p_class_subject_id: string
+        }
+        Returns: Json
+      }
+      save_criterion_assessments: {
+        Args: {
+          p_class_subject_id: string
+          p_student_id: string
+          p_met_criterion_ids: string[]
+        }
+        Returns: Json
+      }
+      student_capability_status: {
+        Args: {
+          p_class_subject_id: string
+        }
+        Returns: {
+          student_id: string
+          capability_id: string
+          kind: string
+          capability_position: number
+          description: string
+          critical_total: number
+          critical_met: number
+          desirable_total: number
+          desirable_met: number
+          attained: boolean
+        }[]
+      }
+      student_criteria_detail: {
+        Args: {
+          p_class_subject_id: string
+          p_student_id: string
+        }
+        Returns: {
+          capability_id: string
+          capability_kind: string
+          capability_position: number
+          capability_description: string
+          criterion_id: string
+          criterion_kind: string
+          criterion_position: number
+          criterion_description: string
+          met: boolean
+          capability_attained: boolean
+          min_desirable_percent: number
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
