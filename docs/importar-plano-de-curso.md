@@ -102,8 +102,9 @@ Cada unidade curricular traz:
 ### Formato que o extrator precisa entender
 
 - A ementa é uma **tabela de duas colunas**: capacidades à esquerda, conhecimentos à direita.
-  A divisão fica em **x ≈ 299pt** (folha A4). Mesmo importando só as capacidades, é preciso
-  cortar a coluna da direita — senão os conhecimentos entram misturados na lista.
+  A reta vertical da tabela varia por página (~305pt a ~333pt); usar um x fixo cortava
+  palavras no meio. Mesmo importando só as capacidades, é preciso cortar a coluna da
+  direita — senão os conhecimentos entram misturados na lista.
 - O cabeçalho (`MÓDULO ...` + `UNIDADE CURRICULAR: ... — N horas`) **se repete em toda página**
   da unidade — inclusive nas de continuação.
 - **Uma página pode conter o fim de uma UC e o começo da próxima.** Isso acontece de fato
@@ -114,16 +115,19 @@ Cada unidade curricular traz:
   no texto. Não vale parsear: o vínculo módulo → semestre é o da tabela acima, fixo no
   importador para este curso.
 
-### Protótipo já executado
+### Parser implementado
 
-Um protótipo com `pdfplumber` (script local, fora do repositório) confirmou:
+`tools/plano-curso/extract.py` (Python + `pdfplumber`) gera o contrato JSON a partir do PDF.
+Resultado no PDF `PC CT DESENV SISTEMAS Novo.pdf`:
 
-- 12 unidades curriculares identificadas, nomes e horas corretos;
-- soma das horas = **1.200h**;
-- separação das colunas funcionando (capacidades × conhecimentos).
+- **12 unidades curriculares**, nomes e horas corretos, somando **1.200h**;
+- **113 capacidades básicas/técnicas + 51 socioemocionais = 164 itens** no PDF;
+- 200 linhas em `subject_capabilities`, porque `PBE1`/`PBE2` e `PSOF1`/`PSOF2` são
+  matérias distintas que herdam as capacidades da mesma UC dividida;
+- nenhum objetivo, conhecimento, recomendação ou referência virou capacidade.
 
-O que ainda falta no parser é o fatiamento de páginas com duas UCs — por isso as contagens de
-capacidades de Lógica de Programação e Programação Back-End saíram zeradas.
+O fatiamento de páginas com duas UCs (p. 48) e o corte de coluna por página (a reta da
+tabela varia entre ~305pt e ~333pt) estão resolvidos.
 
 ---
 
@@ -318,13 +322,17 @@ técnicas / socioemocionais) na tela de Matérias, em modo leitura.
    "curricular" no texto corrido da introdução, que aparece na mesma página).
 3. Processar a página em **fatias** entre cabeçalhos consecutivos — inclusive quando há dois
    na mesma página.
-4. Recortar a região da tabela: de `Capacidades Básicas|Técnicas` até
-   `Recomendações Metodológicas` (ou fim da página, descontando cabeçalho e rodapé).
-5. Separar colunas por `x = 299pt` e **usar só a coluna esquerda** (capacidades).
-6. Capacidades: item novo a cada linha `^\d+\.`; linhas seguintes são continuação.
-   O título `Capacidades Socioemocionais` muda o tipo do bloco seguinte.
-7. Normalizar espaços, unir palavras quebradas por hífen, preservar acentos.
-8. Ignorar: cabeçalho/rodapé, "Competências Específicas e Socioemocionais", "Objetivo",
+4. Recortar o conteúdo **abaixo do cabeçalho** (senão o cabeçalho da página seguinte é colado
+   na última capacidade) e acima do rodapé.
+5. Separar as colunas pela **reta vertical da tabela** (varia por página, ~305–333pt; fallback
+   299pt) e **usar só a coluna esquerda** (capacidades).
+6. Capacidades: item novo a cada linha `^\d+\.`; linhas seguintes são continuação. O título
+   `Capacidades Socioemocionais` muda o tipo do bloco seguinte.
+7. Encerrar o bloco em marcadores específicos (`Recomendações Metodológicas`,
+   `Ambiente Pedagógico`, `Referências`, `Página N`) — padrões curtos como `^Ambiente`
+   casavam com a palavra "ambientes" dentro de uma capacidade.
+8. Normalizar espaços, unir palavras quebradas por hífen, preservar acentos.
+9. Ignorar: cabeçalho/rodapé, "Competências Específicas e Socioemocionais", "Objetivo",
    a coluna de conhecimentos, recomendações, ambiente, referências.
 
 ---
@@ -363,14 +371,17 @@ o navegador, a importação não muda.
 
 - 12 unidades curriculares extraídas, com nome e horas corretos.
 - Soma das horas = 1.200.
+- 113 capacidades básicas/técnicas + 51 socioemocionais = **164 itens** no PDF (200 linhas
+  no banco, contando a réplica em `PBE1`/`PBE2` e `PSOF1`/`PSOF2`).
 - Toda UC com pelo menos uma capacidade (básica/técnica ou socioemocional), sem item vazio.
 - Nenhum texto de referência, recomendação ou conhecimento virando capacidade.
-- Reimportar o mesmo arquivo não cria duplicatas.
+- Reimportar o mesmo arquivo não cria duplicatas (validado: 200 capacidades antes e depois).
 - Grade final: 4 semestres com 300h cada; `PEND`, `PPDM` e `PSOF2` presentes no 3º e no 4º,
   com as horas divididas.
 - Fechamento do 3º semestre cobra 100 aulas de PEND (75h), não 200.
 - Matéria já cadastrada com horas diferentes aparece como conflito, não sobrescreve sozinha.
-- `tsc` e `vite build` passando; RPC coberta por teste manual no banco.
+- `tsc` e `vite build` passando; RPC testada em transação com rollback (resumo `linked 17`,
+  `created 0`, `updated 14`, `capacities 200`, sem avisos).
 
 ---
 
@@ -387,8 +398,9 @@ o navegador, a importação não muda.
    fora.
 4. ~~**`MAT` (Matemática, 100h)**~~ — **resolvido**: é do Ensino Fundamental; a importação de
    DEV não toca nela.
-5. **Divisão presencial / não presencial**: o plano cita 90h (75+15) em SOP e 75h (45+30) em
-   LIMA. Guardar só o total (como está hoje) ou criar uma coluna de horas não presenciais?
+5. ~~**Divisão presencial / não presencial**~~ — **resolvido**: guardar **só o total** no
+   vínculo (`workload_hours`). A divisão citada no plano (SOP 75+15, LIMA 45+30) não vira
+   coluna.
 6. **Quem vê**: capacidades visíveis só para coordenação/professor ou também para o aluno?
 
 ---
@@ -404,6 +416,19 @@ o navegador, a importação não muda.
 - **Fase 3 (grade de 4 semestres) — feito**: migração
   `20261207000100_grade_dev_quatro_semestres` (300h por semestre, PEND/PPDM/PSOF2 divididos);
   o editor de Cursos agora pede as horas de cada semestre.
-- **Fases 4 a 8 — pendentes**: RPC `import_course_plan`, parser, tela de revisão, aba
-  Capacidades e upload no navegador.
+- **Fase 4 (RPC) — feito**: migração `20261207000300_import_course_plan.sql` com
+  `import_course_plan(p_course_id, p_payload, p_options)` transacional e idempotente; matéria
+  nova recebe a carga do **destino** (PBE1 105h, PBE2 120h), não o total da UC.
+- **Fase 5 (parser) — feito**: `tools/plano-curso/extract.py` e `grade-dev.json`; 12 UCs,
+  1.200h, 113 capacidades básicas/técnicas, 51 socioemocionais, nenhum aviso de
+  correspondência. O JSON também é o contrato de `src/lib/course-plan.ts`.
+- **Importação real de DEV — feita**: curso `55f824a1-c634-4d03-82a5-82913a159648`
+  (`DEV`), 17 vínculos, 200 capacidades, 4 semestres com 300h, `total_hours = 1.200`;
+  hash do PDF `19dcb593…b3a0f`; reimportação validada sem duplicar.
+- **Fase 6 (tela de revisão) — feita**: em **Cursos → Importar Plano** o coordenador escolhe o
+  curso, carrega o JSON, vê a prévia (nova / já existe / horas diferentes / código de outra
+  matéria) e importa pela RPC; o resumo mostra vínculos, capacidades e avisos.
+- **Fase 7 (exibição) — feita**: em **Matérias**, o ícone de lista abre as capacidades da
+  matéria em abas (Básicas / Técnicas / Socioemocionais), com contagem.
+- **Fase 8 (upload de PDF no navegador) — pendente**: hoje o PDF vira JSON pelo CLI.
 - `tsc` e `vite build` passando; trigger validado no banco (PEND no 3º semestre recebe 75h).

@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Python (ferramentas/plano-curso)
+__pycache__/
+*.pyc
+
 # Variáveis de ambiente (use .env.example como modelo)
 .env
 .env.*

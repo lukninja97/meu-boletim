@@ -10,9 +10,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Plus, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Pencil, Trash2, Upload } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useRoles } from "@/hooks/use-roles";
+import {
+  importCoursePlan,
+  type CoursePlan,
+  type ImportCoursePlanSummary,
+} from "@/lib/course-plan";
 
 interface Course { id: string; name: string; code: string; total_semesters: number }
 interface Subject { id: string; name: string; code: string; workload_hours: number | null }
@@ -25,6 +30,33 @@ interface CourseSubject {
 }
 
 const emptyForm = { name: "", code: "", total_semesters: 2 };
+
+const normalizeName = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]+/g, " ")
+    .trim()
+    .toUpperCase();
+
+const nameTokens = (value: string) =>
+  new Set(
+    normalizeName(value)
+      .split(" ")
+      .filter((word) => word.length > 2)
+      .map((word) => (word.length > 3 && word.endsWith("S") ? word.slice(0, -1) : word))
+  );
+
+const similarName = (a: string, b: string) => {
+  const left = nameTokens(a);
+  const right = nameTokens(b);
+  if (left.size === 0 || right.size === 0) return true;
+  let common = 0;
+  left.forEach((word) => {
+    if (right.has(word)) common += 1;
+  });
+  return common / Math.max(left.size, right.size) >= 0.5;
+};
 
 const Cursos = () => {
   const navigate = useNavigate();
@@ -39,6 +71,13 @@ const Cursos = () => {
   // Horas por semestre, chave `${semestre}:${matéria}`. Vazio = usar o total da matéria.
   const [hours, setHours] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCourseId, setImportCourseId] = useState("");
+  const [importPayload, setImportPayload] = useState<CoursePlan | null>(null);
+  const [importFileName, setImportFileName] = useState("");
+  const [updateCourse, setUpdateCourse] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [importSummary, setImportSummary] = useState<ImportCoursePlanSummary | null>(null);
 
   const load = async () => {
     const [{ data: c }, { data: s }, { data: l }] = await Promise.all([
@@ -163,6 +202,109 @@ const Cursos = () => {
     load();
   };
 
+  const openImport = () => {
+    setImportCourseId(courses[0]?.id ?? "");
+    setImportPayload(null);
+    setImportFileName("");
+    setImportSummary(null);
+    setUpdateCourse(true);
+    setImportOpen(true);
+  };
+
+  const readPlanFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text()) as CoursePlan;
+      if (!Array.isArray(parsed.ucs) || parsed.ucs.length === 0) {
+        throw new Error('O JSON precisa ter a lista "ucs" preenchida.');
+      }
+      setImportPayload(parsed);
+      setImportFileName(file.name);
+      setImportSummary(null);
+      const code = parsed.course?.code?.toUpperCase();
+      const match = code
+        ? courses.find((course) => course.code.toUpperCase() === code)
+        : undefined;
+      if (match) setImportCourseId(match.id);
+    } catch (err) {
+      setImportPayload(null);
+      setImportFileName("");
+      toast({
+        title: "JSON inválido",
+        description: (err as Error).message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const expectedHours = (uc: CoursePlan["ucs"][number], code: string) =>
+    (uc.targets || [])
+      .filter((target) => target.code.toUpperCase() === code.toUpperCase())
+      .reduce((sum, target) => sum + (target.hours ?? 0), 0);
+
+  const importRows = (importPayload?.ucs ?? []).flatMap((uc) =>
+    (uc.targets || []).map((target) => {
+      const subject = subjects.find((s) => s.code.toUpperCase() === target.code.toUpperCase());
+      const expected = expectedHours(uc, target.code);
+      const sameName =
+        !subject || similarName(subject.name, uc.name);
+      const status: "nova" | "existe" | "horas" | "codigo" = !subject
+        ? "nova"
+        : !sameName
+          ? "codigo"
+          : subject.workload_hours != null && expected > 0 && subject.workload_hours !== expected
+            ? "horas"
+            : "existe";
+      return { uc, target, subject, status };
+    })
+  );
+
+  const statusLabel: Record<"nova" | "existe" | "horas" | "codigo", string> = {
+    nova: "Nova matéria",
+    existe: "Já existe",
+    horas: "Horas diferentes",
+    codigo: "Código de outra matéria",
+  };
+
+  const statusVariant = (status: "nova" | "existe" | "horas" | "codigo") =>
+    status === "nova" ? "default" : status === "existe" ? "secondary" : status === "horas" ? "outline" : "destructive";
+
+  const runImport = async () => {
+    if (!importCourseId || !importPayload) return;
+    const target = courses.find((course) => course.id === importCourseId);
+    const payloadCode = importPayload.course?.code?.toUpperCase();
+    if (payloadCode && target && target.code.toUpperCase() !== payloadCode) {
+      return toast({
+        title: "Curso não confere",
+        description: `O JSON é do curso ${payloadCode}, mas o curso selecionado é ${target.code}.`,
+        variant: "destructive",
+      });
+    }
+    setImporting(true);
+    try {
+      const summary = await importCoursePlan(importCourseId, importPayload, {
+        file_name: importFileName || "plano de curso",
+        replace_capacities: true,
+        update_course: updateCourse,
+      });
+      setImportSummary(summary);
+      toast({
+        title: "Plano importado",
+        description: `${summary.linked} vínculos e ${summary.capacities} capacidades.`,
+      });
+      load();
+    } catch (err) {
+      toast({
+        title: "Erro ao importar",
+        description: (err as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const semesters = Array.from({ length: Math.max(1, form.total_semesters || 1) }, (_, i) => i + 1);
 
   return (
@@ -182,7 +324,12 @@ const Cursos = () => {
               <CardTitle>Cursos</CardTitle>
               <CardDescription>Cada curso tem seus semestres e as matérias de cada semestre</CardDescription>
             </div>
-            <Button onClick={openNew}><Plus className="mr-2 h-4 w-4" /> Novo Curso</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={openImport}>
+                <Upload className="mr-2 h-4 w-4" /> Importar Plano
+              </Button>
+              <Button onClick={openNew}><Plus className="mr-2 h-4 w-4" /> Novo Curso</Button>
+            </div>
           </CardHeader>
           <CardContent>
             <Table>
@@ -305,6 +452,149 @@ const Cursos = () => {
               ))}
             </Tabs>
             <Button onClick={save} disabled={saving} className="w-full">{saving ? "Salvando..." : "Salvar Curso"}</Button>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog
+          open={importOpen}
+          onOpenChange={(o) => {
+            setImportOpen(o);
+            if (!o) {
+              setImportPayload(null);
+              setImportSummary(null);
+            }
+          }}
+        >
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Importar plano de curso</DialogTitle>
+              <DialogDescription>
+                Selecione o curso e o JSON gerado por <code>tools/plano-curso/extract.py</code>.
+                A importação reaproveita matérias pelo código e substitui as capacidades.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="import-course">Curso</Label>
+                <select
+                  id="import-course"
+                  className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                  value={importCourseId}
+                  onChange={(e) => setImportCourseId(e.target.value)}
+                >
+                  <option value="">Selecione...</option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="import-file">Arquivo JSON</Label>
+                <Input
+                  id="import-file"
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={readPlanFile}
+                  className="mt-1"
+                />
+              </div>
+            </div>
+
+            {importFileName && (
+              <p className="text-xs text-muted-foreground">Arquivo: {importFileName}</p>
+            )}
+
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={updateCourse}
+                onCheckedChange={(value) => setUpdateCourse(value === true)}
+              />
+              Atualizar horas e dados do curso com o plano
+            </label>
+
+            {importRows.length > 0 && (
+              <div className="max-h-80 overflow-y-auto rounded border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Unidade curricular</TableHead>
+                      <TableHead>Código</TableHead>
+                      <TableHead>Sem.</TableHead>
+                      <TableHead>Horas</TableHead>
+                      <TableHead>Matéria atual</TableHead>
+                      <TableHead>Situação</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {importRows.map((row, index) => {
+                      const first = index === 0 || importRows[index - 1].uc !== row.uc;
+                      return (
+                        <TableRow key={`${row.uc.name}-${row.target.code}-${row.target.semester}`}>
+                          <TableCell>
+                            {first ? (
+                              <div>
+                                <div className="font-medium">{row.uc.name}</div>
+                                <div className="text-xs text-muted-foreground">
+                                  {row.uc.hours != null ? `${row.uc.hours}h · ` : ""}
+                                  {row.uc.capacities.length} capacidades
+                                </div>
+                              </div>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="font-medium">{row.target.code}</TableCell>
+                          <TableCell>{row.target.semester}º</TableCell>
+                          <TableCell>
+                            {row.target.hours != null ? `${row.target.hours}h` : "carga da matéria"}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {row.subject ? `${row.subject.code} · ${row.subject.name}` : "-"}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={statusVariant(row.status)}>
+                              {statusLabel[row.status]}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+
+            {importSummary && (
+              <div className="rounded border p-3 text-sm space-y-1">
+                <p>
+                  <strong>Importado:</strong> {importSummary.linked} vínculos,{" "}
+                  {importSummary.updated} matérias com capacidades e {importSummary.capacities}{" "}
+                  capacidades gravadas.
+                </p>
+                {importSummary.warnings.length > 0 ? (
+                  <ul className="list-disc ml-5 text-amber-700 dark:text-amber-400">
+                    {importSummary.warnings.map((warning, i) => (
+                      <li key={i}>{warning}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground">Sem avisos.</p>
+                )}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setImportOpen(false)}>
+                Fechar
+              </Button>
+              <Button
+                onClick={runImport}
+                disabled={!importCourseId || !importPayload || importing}
+              >
+                {importing ? "Importando..." : "Importar"}
+              </Button>
+            </div>
           </DialogContent>
         </Dialog>
       </main>

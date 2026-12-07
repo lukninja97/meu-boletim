@@ -577,6 +577,14 @@ export type Database = {
         }
         Returns: Json
       }
+      import_course_plan: {
+        Args: {
+          p_course_id: string
+          p_options?: Json
+          p_payload: Json
+        }
+        Returns: Json
+      }
       reopen_semester: {
         Args: {
           p_class_id: string

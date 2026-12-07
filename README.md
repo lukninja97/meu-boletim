@@ -82,7 +82,7 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 
 - Cadastrar, editar (nome/e-mail) e excluir professores (e o primeiro coordenador do sistema) via `manage-staff`; a conta nasce com senha provisória e `must_change_password`.
 - Listar professores e ver quem ainda está "aguardando primeiro acesso".
-- Gerenciar o catálogo acadêmico: **cursos** (nome, sigla, total de semestres) e a **grade de cada semestre**, com as **horas da matéria em cada semestre** (a mesma matéria pode atravessar dois semestres); **matérias** (código, nome, carga horária, descrição).
+- Gerenciar o catálogo acadêmico: **cursos** (nome, sigla, total de semestres) e a **grade de cada semestre**, com as **horas da matéria em cada semestre** (a mesma matéria pode atravessar dois semestres); **matérias** (código, nome, carga horária, descrição). Na tela de Cursos, **Importar Plano** carrega o JSON do plano de curso e mostra a prévia antes de gravar; na de Matérias, o ícone de lista exibe as capacidades importadas por tipo.
 - Acompanhar (somente leitura) notas e presença — o lançamento é do professor.
 - **Gerenciar turmas** como o professor: criar/editar/excluir turma, vincular matérias, escolher o professor de cada uma e matricular alunos. (A turma criada pelo coordenador fica sem professor responsável até ele ser escolhido no seletor.)
 - **Gerenciar horários**: montar e alterar a ordem dos blocos de aula de cada turma/dia (mesma tela do professor).
@@ -272,6 +272,17 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
   quando não, vale o total da matéria (`semesterLessons` em `src/lib/workload.ts`).
 - O trigger `class_subjects_fill_workload` copia a carga da grade ao criar o vínculo, para
   nenhum caminho (tela, chamada, fechamento) ficar sem ela.
+
+**Plano de curso e capacidades**
+- O extrator `tools/plano-curso/extract.py` lê o PDF do plano e gera um JSON com as UCs,
+  os destinos na grade (`targets`: código, semestre, horas) e as capacidades. Ele usa
+  `pdfplumber`, fatia páginas com duas UCs e separa as colunas pela reta da tabela.
+- A tela **Cursos → Importar Plano** mostra a prévia (nova/já existe/horas diferentes) e chama
+  a RPC transacional `import_course_plan`. Ela reaproveita matérias pelo **código** e
+  substitui só as capacidades; reimportar não duplica.
+- `PBE1`/`PBE2` e `PSOF1`/`PSOF2` são matérias distintas com as mesmas capacidades da UC
+  dividida; `PEND`, `PPDM` e `PSOF2` aparecem em dois semestres com a carga repartida.
+- No curso DEV: 12 UCs, 1.200h, 113 capacidades básicas/técnicas + 51 socioemocionais.
 
 **Frequência**
 - Percentual de ausência = `faltas / aulas dadas na matéria` (chamadas registradas). Usar a carga total distorcia o número no começo do semestre.

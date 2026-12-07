@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { ArrowLeft, Plus, Trash2, Pencil } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ArrowLeft, Plus, Trash2, Pencil, ListChecks } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useRoles } from "@/hooks/use-roles";
 import { lessonsFromHours } from "@/lib/workload";
@@ -21,6 +22,23 @@ interface Subject {
   workload_hours: number | null;
   total_lessons: number | null;
 }
+
+type CapabilityKind = "basica" | "tecnica" | "socioemocional";
+
+interface Capability {
+  id: string;
+  kind: CapabilityKind;
+  position: number;
+  description: string;
+}
+
+const KIND_LABEL: Record<CapabilityKind, string> = {
+  basica: "Básicas",
+  tecnica: "Técnicas",
+  socioemocional: "Socioemocionais",
+};
+
+const KIND_ORDER: CapabilityKind[] = ["basica", "tecnica", "socioemocional"];
 
 const Materias = () => {
   const navigate = useNavigate();
@@ -36,6 +54,29 @@ const Materias = () => {
   });
   const [editing, setEditing] = useState<Subject | null>(null);
   const [editHours, setEditHours] = useState("");
+  const [viewing, setViewing] = useState<Subject | null>(null);
+  const [capabilities, setCapabilities] = useState<Capability[]>([]);
+  const [capsLoading, setCapsLoading] = useState(false);
+
+  const openCapabilities = async (subject: Subject) => {
+    setViewing(subject);
+    setCapabilities([]);
+    setCapsLoading(true);
+    const { data, error } = await supabase
+      .from("subject_capabilities")
+      .select("id, kind, position, description")
+      .eq("subject_id", subject.id)
+      .order("kind")
+      .order("position");
+    if (error) {
+      toast({ title: "Erro ao carregar capacidades", description: error.message, variant: "destructive" });
+    }
+    setCapabilities((data as Capability[] | null) || []);
+    setCapsLoading(false);
+  };
+
+  const capsOf = (kind: CapabilityKind) =>
+    capabilities.filter((c) => c.kind === kind).sort((a, b) => a.position - b.position);
 
   const saveHours = async () => {
     if (!editing) return;
@@ -232,6 +273,14 @@ const Materias = () => {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Ver capacidades"
+                        onClick={() => openCapabilities(subject)}
+                      >
+                        <ListChecks className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         aria-label="Editar carga horária"
                         onClick={() => { setEditing(subject); setEditHours(String(subject.workload_hours ?? "")); }}
                       >
@@ -274,6 +323,58 @@ const Materias = () => {
               )}
             </div>
             <Button onClick={saveHours} className="w-full">Salvar</Button>
+          </DialogContent>
+        </Dialog>
+        <Dialog
+          open={!!viewing}
+          onOpenChange={(o) => {
+            if (!o) {
+              setViewing(null);
+              setCapabilities([]);
+            }
+          }}
+        >
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Capacidades</DialogTitle>
+              <DialogDescription>
+                {viewing?.name} ({viewing?.code})
+              </DialogDescription>
+            </DialogHeader>
+            {capsLoading ? (
+              <p className="text-sm text-muted-foreground">Carregando...</p>
+            ) : capabilities.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nenhuma capacidade cadastrada para esta matéria.
+              </p>
+            ) : (
+              <Tabs defaultValue={KIND_ORDER.find((kind) => capsOf(kind).length) ?? "tecnica"}>
+                <TabsList className="flex-wrap h-auto">
+                  {KIND_ORDER.map((kind) => {
+                    const list = capsOf(kind);
+                    if (list.length === 0) return null;
+                    return (
+                      <TabsTrigger key={kind} value={kind}>
+                        {KIND_LABEL[kind]} ({list.length})
+                      </TabsTrigger>
+                    );
+                  })}
+                </TabsList>
+                {KIND_ORDER.map((kind) => {
+                  const list = capsOf(kind);
+                  if (list.length === 0) return null;
+                  return (
+                    <TabsContent key={kind} value={kind}>
+                      <ol className="list-decimal ml-5 space-y-1 text-sm">
+                        {list.map((cap) => (
+                          <li key={cap.id}>{cap.description}</li>
+                        ))}
+                      </ol>
+                    </TabsContent>
+                  );
+                })}
+              </Tabs>
+            )}
           </DialogContent>
         </Dialog>
       </main>

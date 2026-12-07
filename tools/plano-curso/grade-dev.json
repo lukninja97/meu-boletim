@@ -1,0 +1,49 @@
+{
+  "course": {
+    "code": "DEV",
+    "name": "TÉCNICO EM DESENVOLVIMENTO DE SISTEMAS",
+    "total_hours": 1200,
+    "total_semesters": 4,
+    "eixo_tecnologico": "Informação e Comunicação",
+    "habilitation": "TÉCNICO EM DESENVOLVIMENTO DE SISTEMAS"
+  },
+  "units": [
+    { "match": "LOGICA DE PROGRAMACAO E ALGORITMOS", "targets": [{ "code": "LOPAL", "semester": 1, "hours": 75 }] },
+    { "match": "SISTEMAS OPERACIONAIS", "targets": [{ "code": "SOP", "semester": 1, "hours": 90 }] },
+    { "match": "ARQUITETURA DE REDES COM IOT", "targets": [{ "code": "ARI", "semester": 1, "hours": 75 }] },
+    { "match": "LEVANTAMENTO DE REQUISITOS", "targets": [{ "code": "LER", "semester": 1, "hours": 60 }] },
+    { "match": "BANCO DE DADOS", "targets": [{ "code": "BCD", "semester": 2, "hours": 75 }] },
+    { "match": "LINGUAGEM DE MARCACAO", "targets": [{ "code": "LIMA", "semester": 2, "hours": 75 }] },
+    {
+      "match": "PROGRAMACAO BACK-END",
+      "targets": [
+        { "code": "PBE1", "semester": 2, "hours": 105 },
+        { "code": "PBE2", "semester": 3, "hours": 120 }
+      ]
+    },
+    {
+      "match": "PROGRAMACAO FRONT-END",
+      "targets": [
+        { "code": "PEND", "semester": 3, "hours": 75 },
+        { "code": "PEND", "semester": 4, "hours": 75 }
+      ]
+    },
+    {
+      "match": "PROGRAMACAO PARA DISPOSITIVOS MOVEIS",
+      "targets": [
+        { "code": "PPDM", "semester": 3, "hours": 60 },
+        { "code": "PPDM", "semester": 4, "hours": 60 }
+      ]
+    },
+    { "match": "INTERNET DAS COISAS", "targets": [{ "code": "ITCOI", "semester": 4, "hours": 75 }] },
+    { "match": "TESTE DE SOFTWARE", "targets": [{ "code": "TSOF", "semester": 4, "hours": 45 }] },
+    {
+      "match": "PROJETOS DE SOFTWARE",
+      "targets": [
+        { "code": "PSOF1", "semester": 2, "hours": 45 },
+        { "code": "PSOF2", "semester": 3, "hours": 45 },
+        { "code": "PSOF2", "semester": 4, "hours": 45 }
+      ]
+    }
+  ]
+}
