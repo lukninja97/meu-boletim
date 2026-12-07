@@ -58,6 +58,41 @@ export type Database = {
           },
         ]
       }
+      capability_criteria: {
+        Row: {
+          capability_id: string
+          created_at: string | null
+          description: string
+          id: string
+          kind: "desejavel" | "critico"
+          position: number
+        }
+        Insert: {
+          capability_id: string
+          created_at?: string | null
+          description: string
+          id?: string
+          kind: "desejavel" | "critico"
+          position: number
+        }
+        Update: {
+          capability_id?: string
+          created_at?: string | null
+          description?: string
+          id?: string
+          kind?: "desejavel" | "critico"
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "capability_criteria_capability_id_fkey"
+            columns: ["capability_id"]
+            isOneToOne: false
+            referencedRelation: "subject_capabilities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       class_schedules: {
         Row: {
           class_id: string
@@ -479,6 +514,13 @@ export type Database = {
             referencedRelation: "subjects"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "capability_criteria_capability_id_fkey"
+            columns: ["id"]
+            isOneToOne: false
+            referencedRelation: "capability_criteria"
+            referencedColumns: ["capability_id"]
+          },
         ]
       }
       subjects: {
@@ -534,7 +576,15 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      subject_criteria_status: {
+        Row: {
+          capabilities: number
+          criteria: number
+          pending: number
+          subject_id: string
+        }
+        Relationships: []
+      }
     }
     Functions: {
       has_role: {

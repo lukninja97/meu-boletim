@@ -209,6 +209,7 @@ Todas as tabelas ficam em `public` e usam UUID como PK.
 | `course_subjects` | `course_id`, `semester_number`, `subject_id`, `workload_hours` | Grade curricular por semestre (horas do semestre na matéria) |
 | `subjects` | `code` (único), `name`, `description`, `workload_hours`, `total_lessons` (gerado) | Catálogo de matérias |
 | `subject_capabilities` | `subject_id`, `kind` (`basica/tecnica/socioemocional`), `position`, `description` | Capacidades do plano de curso |
+| `capability_criteria` | `capability_id`, `kind` (`desejavel/critico`), `position`, `description` | Critérios de avaliação de cada capacidade |
 | `course_plan_imports` | `course_id`, `file_name`, `file_hash`, `ucs_count`, `warnings`, `imported_by` | Histórico de importações do plano de curso |
 | `classes` | `name`, `year`, `semester` (1–12), `course_id`, `city`, `teacher_id`, `course` (legado) | Turmas |
 | `class_semesters` | `class_id`, `semester_number`, `status` (`pendente/ativo/concluido`), `closed_at` | Progresso do curso dentro da turma (um ativo por turma) |
@@ -243,6 +244,7 @@ user_roles N─1 profiles
 | `subjects` | vê | vê | gerencia |
 | `courses` / `course_subjects` | vê | vê | gerencia |
 | `subject_capabilities` | vê | vê | gerencia |
+| `capability_criteria` | vê | vê | gerencia |
 | `course_plan_imports` | — | — | gerencia |
 | `class_subjects` | vê as da sua turma | gerencia | gerencia |
 | `class_semesters` | vê os da sua turma | gerencia | gerencia |
@@ -278,11 +280,25 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
   os destinos na grade (`targets`: código, semestre, horas) e as capacidades. Ele usa
   `pdfplumber`, fatia páginas com duas UCs e separa as colunas pela reta da tabela.
 - A tela **Cursos → Importar Plano** mostra a prévia (nova/já existe/horas diferentes) e chama
-  a RPC transacional `import_course_plan`. Ela reaproveita matérias pelo **código** e
-  substitui só as capacidades; reimportar não duplica.
+  a RPC transacional `import_course_plan`. Ela reaproveita matérias pelo **código** e atualiza as
+  capacidades pela chave (matéria, tipo, posição); reimportar não duplica e **preserva os
+  critérios** das capacidades que continuam no plano.
 - `PBE1`/`PBE2` e `PSOF1`/`PSOF2` são matérias distintas com as mesmas capacidades da UC
   dividida; `PEND`, `PPDM` e `PSOF2` aparecem em dois semestres com a carga repartida.
 - No curso DEV: 12 UCs, 1.200h, 113 capacidades básicas/técnicas + 51 socioemocionais.
+
+**Critérios e notas**
+- Cada critério pertence a uma capacidade e é **Desejável** ou **Crítico** (tabela
+  `capability_criteria`). O Crítico é obrigatório: se não for atendido, a capacidade não é
+  atingida.
+- Toda capacidade precisa de **pelo menos um critério**. As capacidades importadas nascem sem
+  critério e aparecem como pendência em **Matérias** (ícone de lista → critérios por capacidade);
+  o banco impede excluir o último critério de uma capacidade.
+- Enquanto houver capacidade sem critério, o trigger `grades_require_criteria` **bloqueia o
+  lançamento de notas** da matéria com uma mensagem clara. A view
+  `subject_criteria_status` resume capacidades, critérios e pendências por matéria.
+- A nota por critério e o cálculo da nota final ainda não foram implementados; o modelo de
+  critérios é a base para essa próxima etapa.
 
 **Frequência**
 - Percentual de ausência = `faltas / aulas dadas na matéria` (chamadas registradas). Usar a carga total distorcia o número no começo do semestre.

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CapabilityCriteria } from "@/components/CapabilityCriteria";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,6 +42,12 @@ const KIND_LABEL: Record<CapabilityKind, string> = {
 
 const KIND_ORDER: CapabilityKind[] = ["basica", "tecnica", "socioemocional"];
 
+interface CriteriaStatus {
+  capabilities: number;
+  criteria: number;
+  pending: number;
+}
+
 const Materias = () => {
   const navigate = useNavigate();
   const { home } = useRoles();
@@ -57,6 +65,7 @@ const Materias = () => {
   const [viewing, setViewing] = useState<Subject | null>(null);
   const [capabilities, setCapabilities] = useState<Capability[]>([]);
   const [capsLoading, setCapsLoading] = useState(false);
+  const [criteriaStatus, setCriteriaStatus] = useState<Record<string, CriteriaStatus>>({});
 
   const openCapabilities = async (subject: Subject) => {
     setViewing(subject);
@@ -78,6 +87,31 @@ const Materias = () => {
   const capsOf = (kind: CapabilityKind) =>
     capabilities.filter((c) => c.kind === kind).sort((a, b) => a.position - b.position);
 
+  const fetchCriteriaStatus = async () => {
+    const { data, error } = await supabase
+      .from("subject_criteria_status")
+      .select("subject_id, capabilities, criteria, pending");
+    if (error) {
+      toast({
+        title: "Erro ao carregar situação dos critérios",
+        description: error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+    const map: Record<string, CriteriaStatus> = {};
+    ((data as ({ subject_id: string } & CriteriaStatus)[] | null) || []).forEach((row) => {
+      map[row.subject_id] = {
+        capabilities: row.capabilities,
+        criteria: row.criteria,
+        pending: row.pending,
+      };
+    });
+    setCriteriaStatus(map);
+  };
+
+  const totalPending = Object.values(criteriaStatus).reduce((sum, row) => sum + row.pending, 0);
+
   const saveHours = async () => {
     if (!editing) return;
     const h = parseInt(editHours);
@@ -97,6 +131,7 @@ const Materias = () => {
 
   useEffect(() => {
     fetchSubjects();
+    fetchCriteriaStatus();
   }, []);
 
   const fetchSubjects = async () => {
@@ -248,12 +283,23 @@ const Materias = () => {
             </Dialog>
           </CardHeader>
           <CardContent>
+            {totalPending > 0 && (
+              <div className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+                <strong>{totalPending}</strong>{" "}
+                {totalPending === 1
+                  ? "capacidade está sem critério"
+                  : "capacidades estão sem critério"}
+                . Cada capacidade precisa de pelo menos um critério Desejável ou Crítico; o
+                lançamento de notas fica bloqueado até completar.
+              </div>
+            )}
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Código</TableHead>
                   <TableHead>Nome</TableHead>
                   <TableHead>Carga Horária</TableHead>
+                  <TableHead>Critérios</TableHead>
                   <TableHead>Descrição</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
@@ -268,12 +314,33 @@ const Materias = () => {
                         ? `${subject.workload_hours}h (${subject.total_lessons} aulas)`
                         : <span className="text-muted-foreground">Não definida</span>}
                     </TableCell>
+                    <TableCell>
+                      {(() => {
+                        const status = criteriaStatus[subject.id];
+                        if (!status || status.capabilities === 0) {
+                          return <span className="text-muted-foreground">-</span>;
+                        }
+                        if (status.pending > 0) {
+                          return (
+                            <Badge variant="destructive">
+                              {status.pending} sem critério
+                            </Badge>
+                          );
+                        }
+                        return (
+                          <Badge variant="secondary">
+                            {status.criteria} {status.criteria === 1 ? "critério" : "critérios"}
+                          </Badge>
+                        );
+                      })()}
+                    </TableCell>
                     <TableCell className="text-muted-foreground">{subject.description || "-"}</TableCell>
                     <TableCell className="text-right">
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label="Ver capacidades"
+                        aria-label="Ver capacidades e critérios"
+                        title="Capacidades e critérios"
                         onClick={() => openCapabilities(subject)}
                       >
                         <ListChecks className="h-4 w-4" />
@@ -298,7 +365,7 @@ const Materias = () => {
                 ))}
                 {subjects.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center text-muted-foreground">
+                    <TableCell colSpan={6} className="text-center text-muted-foreground">
                       Nenhuma matéria cadastrada
                     </TableCell>
                   </TableRow>
@@ -331,6 +398,7 @@ const Materias = () => {
             if (!o) {
               setViewing(null);
               setCapabilities([]);
+              fetchCriteriaStatus();
             }
           }}
         >
@@ -341,6 +409,11 @@ const Materias = () => {
                 {viewing?.name} ({viewing?.code})
               </DialogDescription>
             </DialogHeader>
+            <p className="text-sm text-muted-foreground">
+              Cada capacidade precisa de pelo menos um critério. O critério{" "}
+              <strong>Crítico</strong> é obrigatório: se não for atendido, a capacidade não é
+              atingida.
+            </p>
             {capsLoading ? (
               <p className="text-sm text-muted-foreground">Carregando...</p>
             ) : capabilities.length === 0 ? (
@@ -364,10 +437,16 @@ const Materias = () => {
                   const list = capsOf(kind);
                   if (list.length === 0) return null;
                   return (
-                    <TabsContent key={kind} value={kind}>
-                      <ol className="list-decimal ml-5 space-y-1 text-sm">
+                    <TabsContent key={kind} value={kind} className="mt-3">
+                      <ol className="list-decimal ml-5 space-y-3 text-sm">
                         {list.map((cap) => (
-                          <li key={cap.id}>{cap.description}</li>
+                          <li key={cap.id}>
+                            <p>{cap.description}</p>
+                            <CapabilityCriteria
+                              capabilityId={cap.id}
+                              onChanged={fetchCriteriaStatus}
+                            />
+                          </li>
                         ))}
                       </ol>
                     </TabsContent>

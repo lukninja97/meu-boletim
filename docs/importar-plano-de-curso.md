@@ -272,8 +272,9 @@ de 150h como PEND poderia aparecer **duas vezes** na grade com 75h em cada semes
   divergência vira `warning`, não bloqueia;
 - o mesmo `code` pode aparecer em dois targets (PEND nos semestres 3 e 4) — vira duas linhas
   de `course_subjects`, cada uma com suas horas;
-- `code` de um target que já existe no banco → "já existe" (reaproveita a matéria e substitui
-  as capacidades), nunca cria duplicata. É assim que `PEND` (Front-End) entra sem virar `PFE`.
+- `code` de um target que já existe no banco → "já existe" (reaproveita a matéria e atualiza
+  as capacidades, preservando os critérios), nunca cria duplicata. É assim que `PEND`
+  (Front-End) entra sem virar `PFE`.
 
 Importação por RPC transacional `import_course_plan(p_course_id uuid, p_payload jsonb, p_options jsonb)`:
 
@@ -281,8 +282,10 @@ Importação por RPC transacional `import_course_plan(p_course_id uuid, p_payloa
 - atualiza `workload_hours` da matéria **só quando houver um único target** (em UC dividida, o
   total é a soma e a matéria pode já existir);
 - grava `course_subjects (semester_number, subject_id, workload_hours)` por target;
-- **substitui** as capacidades da matéria (delete + insert dentro da transação) — como a
-  ementa é replicada, os targets divididos recebem as mesmas linhas;
+- **atualiza** as capacidades pela chave (matéria, `kind`, `position`) dentro da transação —
+  como a ementa é replicada, os targets divididos recebem as mesmas linhas. As capacidades que
+  continuam no plano mantêm o id e os critérios já cadastrados; as que saíram são removidas
+  (com seus critérios, por cascade);
 - grava o resumo em `course_plan_imports`;
 - devolve `{ created, updated, linked, warnings }`.
 
@@ -311,7 +314,8 @@ Em **Cursos** (`/professor/cursos`), botão **Importar plano de curso (PDF)**.
 4. **Importar** — chama a RPC e mostra o resumo (`X criadas, Y atualizadas, Z vinculadas`).
 
 Depois da importação, cada matéria ganha uma aba **Capacidades** (lista por tipo — básicas /
-técnicas / socioemocionais) na tela de Matérias, em modo leitura.
+técnicas / socioemocionais) na tela de Matérias. Cada capacidade mostra seus **critérios**
+(Desejável/Crítico) e permite cadastrá-los; veja `docs/criterios-e-notas.md`.
 
 ---
 
@@ -430,5 +434,8 @@ o navegador, a importação não muda.
   matéria) e importa pela RPC; o resumo mostra vínculos, capacidades e avisos.
 - **Fase 7 (exibição) — feita**: em **Matérias**, o ícone de lista abre as capacidades da
   matéria em abas (Básicas / Técnicas / Socioemocionais), com contagem.
+- **Critérios das capacidades — feito**: migração `20261207000400_criterios_capacidades`
+  (tabela `capability_criteria`, view `subject_criteria_status`, travas de exclusão e de
+  lançamento de notas) e edição em **Matérias**. Ver `docs/criterios-e-notas.md`.
 - **Fase 8 (upload de PDF no navegador) — pendente**: hoje o PDF vira JSON pelo CLI.
 - `tsc` e `vite build` passando; trigger validado no banco (PEND no 3º semestre recebe 75h).

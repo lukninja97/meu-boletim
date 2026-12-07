@@ -470,7 +470,8 @@ const Cursos = () => {
               <DialogTitle>Importar plano de curso</DialogTitle>
               <DialogDescription>
                 Selecione o curso e o JSON gerado por <code>tools/plano-curso/extract.py</code>.
-                A importação reaproveita matérias pelo código e substitui as capacidades.
+                A importação reaproveita matérias pelo código e atualiza as capacidades; os
+                critérios já cadastrados são preservados quando a capacidade continua no plano.
               </DialogDescription>
             </DialogHeader>
 
