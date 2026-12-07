@@ -50,6 +50,10 @@ A **nota da matéria** é a porcentagem de capacidades atingidas, arredondada:
 nota = round(100 × capacidades atingidas / total de capacidades)
 ```
 
+A geração é **por matéria**: cada vínculo turma-matéria tem uma única nota por aluno
+(`grades` é única por `student_id` + `class_subject_id`). O botão **Gerar notas** recalcula
+somente a matéria selecionada.
+
 Exemplos com 9 capacidades e mínimo de 60%:
 
 | Situação | Resultado |
@@ -86,7 +90,7 @@ Exemplos com 9 capacidades e mínimo de 60%:
 
 ### Avaliação por aluno (professor / coordenação)
 
-1. **Turma → Critérios e nota**.
+1. **Turma → Critérios**.
 2. Escolha a matéria. A tabela mostra por aluno: capacidades atingidas, critérios
    atendidos, nota prevista e situação.
 3. **Avaliar** abre os critérios agrupados por capacidade. Marque os atendidos; o rodapé

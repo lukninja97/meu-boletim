@@ -249,7 +249,7 @@ const TurmaDetalhes = () => {
           <TabsList>
             <TabsTrigger value="resumo">Resumo</TabsTrigger>
             <TabsTrigger value="notas">Alunos e notas ({students.length})</TabsTrigger>
-            <TabsTrigger value="criterios">Critérios e nota</TabsTrigger>
+            <TabsTrigger value="criterios">Critérios</TabsTrigger>
             <TabsTrigger value="presenca">Presença</TabsTrigger>
           </TabsList>
 
@@ -398,7 +398,7 @@ const TurmaDetalhes = () => {
           <TabsContent value="criterios">
             <Card>
               <CardHeader>
-                <CardTitle>Critérios e nota</CardTitle>
+                <CardTitle>Critérios</CardTitle>
                 <CardDescription>
                   Avalie cada critério por aluno. A capacidade é atingida quando todos os
                   critérios críticos e o mínimo de desejáveis forem cumpridos; a nota da matéria
