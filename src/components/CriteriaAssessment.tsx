@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ClipboardCheck, RefreshCw, Save, Sparkles } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, ListChecks, RefreshCw, Save, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { SubjectCriteriaPanel } from "@/components/CapabilityCriteria";
 import {
   Dialog,
   DialogContent,
@@ -74,6 +75,7 @@ const CriteriaAssessment = ({
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [dialogStudent, setDialogStudent] = useState<SummaryRow | null>(null);
+  const [criteriaOpen, setCriteriaOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -214,6 +216,11 @@ const CriteriaAssessment = ({
           >
             <RefreshCw className="mr-2 h-4 w-4" /> Atualizar
           </Button>
+          {canEdit && hasCapabilities && (
+            <Button variant="outline" size="sm" onClick={() => setCriteriaOpen(true)}>
+              <ListChecks className="mr-2 h-4 w-4" /> Editar critérios
+            </Button>
+          )}
           {canEdit && (
             <Button size="sm" onClick={generate} disabled={!ready || generating || loading}>
               <Sparkles className="mr-2 h-4 w-4" />
@@ -229,11 +236,19 @@ const CriteriaAssessment = ({
           Matérias.
         </p>
       ) : meta.pending > 0 ? (
-        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-          <strong>{meta.pending}</strong>{" "}
-          {meta.pending === 1 ? "capacidade está sem critério" : "capacidades estão sem critério"}.
-          A coordenação precisa completar os critérios em <strong>Matérias</strong> para liberar a
-          avaliação e a geração de notas.
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+          <span>
+            <strong>{meta.pending}</strong>{" "}
+            {meta.pending === 1 ? "capacidade está sem critério" : "capacidades estão sem critério"}.
+            {canEdit
+              ? " Cadastre os critérios para liberar a avaliação e a geração de notas."
+              : " O professor da matéria ou a coordenação precisa completar os critérios."}
+          </span>
+          {canEdit && (
+            <Button size="sm" variant="outline" onClick={() => setCriteriaOpen(true)}>
+              <ListChecks className="mr-2 h-4 w-4" /> Cadastrar critérios
+            </Button>
+          )}
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -329,6 +344,29 @@ const CriteriaAssessment = ({
             </TableBody>
           </Table>
         </div>
+      )}
+
+      {selected && (
+        <Dialog open={criteriaOpen} onOpenChange={setCriteriaOpen}>
+          <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Critérios da matéria</DialogTitle>
+              <DialogDescription>
+                {selected.code} — {selected.name}. Os critérios valem para todas as turmas desta
+                matéria.
+              </DialogDescription>
+            </DialogHeader>
+            <SubjectCriteriaPanel
+              subjectId={selected.subjectId}
+              onChanged={() => setRefreshKey((value) => value + 1)}
+            />
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setCriteriaOpen(false)}>
+                Fechar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
 
       {selected && (

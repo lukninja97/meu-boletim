@@ -37,6 +37,21 @@ interface CapabilityCriteriaProps {
   onChanged?: () => void;
 }
 
+const CAPABILITY_KIND_LABEL: Record<string, string> = {
+  basica: "Básicas",
+  tecnica: "Técnicas",
+  socioemocional: "Socioemocionais",
+};
+
+const CAPABILITY_KIND_ORDER = ["basica", "tecnica", "socioemocional"];
+
+interface CapabilityRow {
+  id: string;
+  kind: string;
+  position: number;
+  description: string;
+}
+
 /**
  * Critérios de uma capacidade. Cada critério é Desejável ou Crítico; o Crítico
  * é obrigatório para a capacidade ser atingida.
@@ -310,3 +325,172 @@ export function CapabilityCriteria({ capabilityId, onChanged }: CapabilityCriter
     </div>
   );
 }
+
+const CapabilitySection = ({
+  capability,
+  count,
+  onChanged,
+}: {
+  capability: CapabilityRow;
+  count: number;
+  onChanged: () => void;
+}) => {
+  const [open, setOpen] = useState(count === 0);
+
+  return (
+    <div className="rounded-md border">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="flex w-full items-start justify-between gap-2 p-2 text-left"
+      >
+        <span className="text-sm">
+          <span className="mr-2 text-xs text-muted-foreground">#{capability.position}</span>
+          {capability.description}
+        </span>
+        <Badge
+          variant={count === 0 ? "destructive" : "secondary"}
+          className="shrink-0 whitespace-nowrap"
+        >
+          {count === 0 ? "Sem critério" : `${count} ${count === 1 ? "critério" : "critérios"}`}
+        </Badge>
+      </button>
+      {open && (
+        <div className="px-2 pb-2">
+          <CapabilityCriteria capabilityId={capability.id} onChanged={onChanged} />
+        </div>
+      )}
+    </div>
+  );
+};
+
+interface SubjectCriteriaPanelProps {
+  subjectId: string;
+  /** Avisa a tela para recarregar pendências e a avaliação. */
+  onChanged?: () => void;
+}
+
+/**
+ * Todos os critérios de uma matéria, agrupados por tipo de capacidade.
+ * Usado pelo professor na aba Critérios da turma (e reaproveitável em outras telas).
+ */
+export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPanelProps) {
+  const [capabilities, setCapabilities] = useState<CapabilityRow[]>([]);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("subject_capabilities")
+      .select("id, kind, position, description")
+      .eq("subject_id", subjectId)
+      .order("kind")
+      .order("position");
+
+    if (error) {
+      toast({
+        title: "Erro ao carregar as capacidades",
+        description: error.message,
+        variant: "destructive",
+      });
+      setCapabilities([]);
+      setCounts({});
+      setLoading(false);
+      return;
+    }
+
+    const list = (data as CapabilityRow[] | null) || [];
+    setCapabilities(list);
+
+    if (!list.length) {
+      setCounts({});
+      setLoading(false);
+      return;
+    }
+
+    const { data: criteria, error: criteriaError } = await supabase
+      .from("capability_criteria")
+      .select("capability_id")
+      .in(
+        "capability_id",
+        list.map((capability) => capability.id)
+      );
+
+    if (criteriaError) {
+      toast({
+        title: "Erro ao carregar os critérios",
+        description: criteriaError.message,
+        variant: "destructive",
+      });
+      setCounts({});
+    } else {
+      const next: Record<string, number> = {};
+      (criteria ?? []).forEach((row) => {
+        next[row.capability_id] = (next[row.capability_id] ?? 0) + 1;
+      });
+      setCounts(next);
+    }
+
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    setCapabilities([]);
+    setCounts({});
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subjectId]);
+
+  const handleChanged = () => {
+    load();
+    onChanged?.();
+  };
+
+  if (loading) {
+    return <p className="py-6 text-center text-sm text-muted-foreground">Carregando...</p>;
+  }
+
+  if (!capabilities.length) {
+    return (
+      <p className="rounded-md border border-dashed py-8 text-center text-sm text-muted-foreground">
+        Esta matéria ainda não tem capacidades importadas do plano de curso. A coordenação
+        precisa importar o plano antes de cadastrar critérios.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Cada capacidade precisa de pelo menos um critério. O <strong>Crítico</strong> é
+        obrigatório; os <strong>Desejáveis</strong> contam para o mínimo configurado na
+        matéria.
+      </p>
+
+      {CAPABILITY_KIND_ORDER.map((kind) => {
+        const list = capabilities.filter((capability) => capability.kind === kind);
+        if (!list.length) return null;
+
+        return (
+          <section key={kind} className="space-y-2">
+            <h4 className="text-sm font-semibold">
+              {CAPABILITY_KIND_LABEL[kind] ?? kind} ({list.length})
+            </h4>
+            <div className="space-y-2">
+              {list.map((capability) => (
+                <CapabilitySection
+                  key={capability.id}
+                  capability={capability}
+                  count={counts[capability.id] ?? 0}
+                  onChanged={handleChanged}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+

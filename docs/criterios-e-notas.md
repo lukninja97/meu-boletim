@@ -65,28 +65,38 @@ Exemplos com 9 capacidades e mínimo de 60%:
 ## Regras
 
 1. **Toda capacidade precisa de pelo menos um critério.** As capacidades importadas do
-   plano nascem sem critério e ficam pendentes até o coordenador cadastrar o primeiro.
+   plano nascem sem critério e ficam pendentes até o **professor da matéria** (ou a
+   coordenação) cadastrar o primeiro.
 2. O banco impede excluir o **último** critério de uma capacidade
    (`capability_criteria_guard_delete`).
 3. Enquanto a matéria tiver qualquer capacidade sem critério, o trigger
    `grades_require_criteria` **bloqueia inserir ou atualizar notas** da matéria.
-4. A tela **Matérias** mostra as capacidades sem critério e permite cadastrar, editar e
-   excluir critérios (Básicas / Técnicas / Socioemocionais).
-5. Reimportar o plano de curso **preserva os critérios**: as capacidades são atualizadas
+4. O cadastro fica disponível para o **professor responsável pela matéria**: na turma,
+   aba **Critérios → Editar critérios**, agrupado por tipo de capacidade. A coordenação
+   também pode cadastrar pela tela **Matérias**.
+5. A policy `Staff manage capability criteria` permite ao professor escrever apenas nos
+   critérios das capacidades de matérias que ele leciona; a coordenação escreve em todas.
+6. Reimportar o plano de curso **preserva os critérios**: as capacidades são atualizadas
    pela chave (matéria, tipo, posição), mantendo o id.
-6. Matérias sem capacidades não são bloqueadas — não há capacidade pendente.
-7. A avaliação e a geração de notas são restritas ao **professor da matéria** e à
+7. Matérias sem capacidades não são bloqueadas — não há capacidade pendente.
+8. A avaliação e a geração de notas são restritas ao **professor da matéria** e à
    **coordenação** (verificado nas RPCs `security definer`).
 
 ## Fluxo na tela
 
-### Cadastro dos critérios (coordenação)
+### Cadastro dos critérios (professor da matéria)
 
-1. **Matérias** → badge **Critérios** mostra `N sem critério` enquanto houver pendência.
-2. O ícone de lista abre as capacidades em abas (Básicas / Técnicas / Socioemocionais).
-3. Em cada capacidade, cadastre critérios escolhendo **Desejável** ou **Crítico**.
-4. Configure o mínimo de desejáveis no ícone de engrenagem da matéria.
-5. Com todas as capacidades criterizadas, a avaliação e as notas são liberadas.
+1. **Turma → Critérios** e escolha a matéria.
+2. Se houver capacidade sem critério, o aviso traz o botão **Cadastrar critérios**; a
+   qualquer momento use **Editar critérios**.
+3. Os critérios aparecem agrupados por capacidade (Básicas / Técnicas / Socioemocionais),
+   com as pendentes já abertas. Em cada uma, cadastre critérios escolhendo **Desejável**
+   ou **Crítico**.
+4. Com todas as capacidades criterizadas, a avaliação e a geração de notas são liberadas
+   na própria aba.
+
+A coordenação pode fazer o mesmo pela tela **Matérias**, que também permite configurar o
+mínimo de desejáveis no ícone de engrenagem da matéria.
 
 ### Avaliação por aluno (professor / coordenação)
 
@@ -108,6 +118,7 @@ Exemplos com 9 capacidades e mínimo de 60%:
 | --- | --- |
 | `capability_criteria`, view, triggers e importação | `supabase/migrations/20261207000400_criterios_capacidades.sql` |
 | `criterion_assessments`, funções e geração de notas | `supabase/migrations/20261207000500_avaliacao_criterios.sql` |
+| Permissão do professor para cadastrar critérios | `supabase/migrations/20261207000600_professor_cadastra_criterios.sql` |
 
 ### Funções
 
@@ -135,7 +146,9 @@ Em transação com `rollback` no banco de produção:
 - aluno só com os críticos e mínimo de 60% → nota 0;
 - aluno com críticos + 50% dos desejáveis → nota 0 com mínimo 60 e nota 100 com mínimo 50;
 - `save_criterion_assessments` grava a nota em `grades`;
-- `generate_grades_from_criteria` grava os 3 alunos avaliados e devolve média 66,7.
+- `generate_grades_from_criteria` grava os 3 alunos avaliados e devolve média 66,7;
+- professor insere critério numa capacidade de matéria que leciona → permitido;
+- professor tenta inserir em matéria de outro professor → bloqueado pela RLS.
 
 ## Próximos passos
 
