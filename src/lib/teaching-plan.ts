@@ -43,7 +43,9 @@ interface RawCapability {
 }
 
 const LINE_TOLERANCE = 2.5;
-const CAPABILITY_TOLERANCE = 16;
+/** Distância vertical aceita entre o início do critério e o rótulo da capacidade. */
+const CAPABILITY_TOLERANCE = 20;
+const TERMINAL_PUNCTUATION = /[?？!.;:]$/;
 
 const fixSpacing = (parts: string[]) =>
   parts
@@ -55,6 +57,23 @@ const fixSpacing = (parts: string[]) =>
     .trim();
 
 const isPageNumber = (text: string) => /^\d{1,4}$/.test(text);
+
+const HEADER_TEXTS = new Set([
+  "instrumento de registro",
+  "criterios de avaliacao",
+  "resultado",
+  "aluno",
+  "docente",
+  "turma",
+  "nome do aluno",
+]);
+
+const isHeaderText = (text: string) => {
+  const normalized = normalize(text);
+  if (!normalized) return true;
+  if (HEADER_TEXTS.has(normalized)) return true;
+  return /^nome do aluno\b/.test(normalized) || /^turma\b/.test(normalized);
+};
 
 const buildLines = (items: PositionedText[]) => {
   const sorted = [...items].sort((a, b) => b.y - a.y || a.x - b.x);
@@ -77,6 +96,9 @@ const parsePage = (items: PositionedText[], pageWidth: number) => {
   const criteria: RawCriterion[] = [];
   let currentCapability: RawCapability | null = null;
   let currentCriterion: RawCriterion | null = null;
+  let criterionClosed = true;
+  let seenCapability = false;
+  let finished = false;
 
   buildLines(items).forEach((line) => {
     const ordered = [...line.items].sort((a, b) => a.x - b.x);
@@ -85,8 +107,15 @@ const parsePage = (items: PositionedText[], pageWidth: number) => {
       ordered.filter((item) => item.x >= leftMax && item.x < rightMax).map((item) => item.str)
     );
 
+    if (finished) return;
+
+    if (/^legenda\b/.test(normalize(left))) {
+      finished = true;
+      return;
+    }
+
     if (left && !isPageNumber(left)) {
-      const match = left.match(/^(\d{1,2})\.\s*(.+)$/);
+      const match = left.match(/^(\d{1,3})\s*[.)]\s*(.+)$/);
       if (match) {
         currentCapability = {
           number: Number(match[1]),
@@ -94,24 +123,29 @@ const parsePage = (items: PositionedText[], pageWidth: number) => {
           startY: line.y,
         };
         capabilities.push(currentCapability);
+        seenCapability = true;
       } else if (currentCapability) {
         currentCapability.description += ` ${left}`;
       }
     }
 
-    if (right && !isPageNumber(right)) {
-      const match = right.match(/^(\d{1,3})\s*-\s*(.+)$/);
-      if (match) {
-        currentCriterion = {
-          number: Number(match[1]),
-          description: match[2].trim(),
-          startY: line.y,
-        };
-        criteria.push(currentCriterion);
-      } else if (currentCriterion) {
-        currentCriterion.description += ` ${right}`;
-      }
+    // Cabeçalhos e colunas de resultado ficam fora do intervalo direito.
+    if (!seenCapability || !right || isPageNumber(right) || isHeaderText(right)) return;
+
+    const numbered = right.match(/^(\d{1,3})\s*[-.)]\s*(.+)$/);
+    if (!currentCriterion || numbered || criterionClosed) {
+      currentCriterion = {
+        number: numbered ? Number(numbered[1]) : 0,
+        description: numbered ? numbered[2].trim() : right,
+        startY: line.y,
+      };
+      criteria.push(currentCriterion);
+      criterionClosed = false;
+    } else {
+      currentCriterion.description += ` ${right}`;
     }
+
+    criterionClosed = TERMINAL_PUNCTUATION.test(right) || /[.]$/.test(right);
   });
 
   const result: PlanCapability[] = capabilities.map((capability) => ({
@@ -126,9 +160,19 @@ const parsePage = (items: PositionedText[], pageWidth: number) => {
       if (capability.startY >= criterion.startY - CAPABILITY_TOLERANCE) targetIndex = index;
     });
 
+    const description = criterion.description.replace(/\s+/g, " ").trim();
+    if (!description) return;
+
     result[targetIndex]?.criteria.push({
       number: criterion.number,
-      description: criterion.description.replace(/\s+/g, " ").trim(),
+      description,
+    });
+  });
+
+  // Critérios sem numeração no PDF recebem uma ordem apenas para exibição.
+  result.forEach((capability) => {
+    capability.criteria.forEach((criterion, index) => {
+      if (!criterion.number) criterion.number = index + 1;
     });
   });
 
@@ -169,7 +213,13 @@ export async function parseTeachingPlanPdf(file: File): Promise<PlanCapability[]
 
   if (!capabilities.length) {
     throw new Error(
-      "Não encontrei capacidades e critérios neste PDF. Verifique se é o Instrumento de Registro."
+      "Não encontrei capacidades neste PDF. Confirme se é o Instrumento de Registro e se o arquivo tem texto selecionável (não uma imagem escaneada)."
+    );
+  }
+
+  if (!capabilities.some((capability) => capability.criteria.length > 0)) {
+    throw new Error(
+      "Encontrei as capacidades, mas nenhum critério. Os critérios precisam estar na coluna da direita do Instrumento de Registro."
     );
   }
 

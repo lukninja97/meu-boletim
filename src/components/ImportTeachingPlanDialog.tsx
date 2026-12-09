@@ -320,8 +320,9 @@ const ImportTeachingPlanDialog = ({
             </label>
             <p className="text-xs text-muted-foreground">
               O PDF deve ter a coluna de <strong>Capacidades</strong> e a coluna de{" "}
-              <strong>Critérios de Avaliação</strong>, como no Instrumento de Registro. Os critérios
-              entram como <strong>Desejável</strong>; ajuste os que forem Críticos na revisão.
+              <strong>Critérios de Avaliação</strong>, como no Instrumento de Registro, com texto
+              selecionável (não uma imagem escaneada). Os critérios podem ser numerados ou apenas
+              frases; entram como <strong>Desejável</strong> e podem ser ajustados na revisão.
             </p>
           </div>
         ) : (

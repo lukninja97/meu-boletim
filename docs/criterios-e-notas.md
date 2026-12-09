@@ -152,6 +152,13 @@ Exemplos com 9 capacidades e mínimo de 60%:
    já cadastrados. Capacidades do plano que não vieram no PDF continuam pendentes.
 5. Reimportar o mesmo PDF duplica os critérios: ajuste a seleção antes de confirmar.
 
+O PDF precisa ter **texto selecionável** (não pode ser digitalização/foto) e duas colunas:
+as capacidades numeradas (ex.: `1. Preparar ambiente...`) à esquerda e os critérios de
+avaliação à direita. Os critérios podem ser numerados (`1 - O aluno...`) ou apenas
+frases (`O aluno...?`). Cabeçalhos, coluna de resultado Aluno/Docente, número de página e
+a legenda são ignorados. Se a leitura não encontrar critérios, confira se o PDF é uma
+imagem escaneada ou se os critérios não estão na coluna da direita.
+
 A coordenação pode fazer o mesmo pela tela **Matérias**, que também permite configurar o
 mínimo de desejáveis no ícone de engrenagem da matéria.
 
