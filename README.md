@@ -92,7 +92,7 @@ O papel do usuário vive em `public.user_roles` (`app_role`: `coordenador | prof
 - **Minha semana** (home): horário de segunda a sexta (sábado só quando existe bloco) das turmas em que leciona, com destaque nas próprias aulas e clique para abrir os detalhes da turma.
 - **Alunos** (`/professor/alunos`): cadastrar aluno (nome, e-mail) e importar em lote por CSV/Excel (`nome`, `email`). Todos entram com a **senha padrão de primeiro acesso** e são obrigados a definir uma nova senha no primeiro login.
 - **Turmas** (`/professor/turmas`): criar turma a partir de um curso/semestre (as matérias da grade entram automaticamente), definir cidade/ano, matricular e remover alunos, vincular/desvincular matérias e escolher o professor responsável por cada uma, editar dados da turma. Mostra o status dos semestres, a checagem de pendências, o botão de **fechar semestre** e o de **reabrir** o semestre anterior (ou o último, quando o curso terminou). Ao fechar, o usuário é levado direto para a configuração do novo semestre.
-- **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis, horário da turma, seletor de **semestre** (o ativo ou um concluído, em modo somente leitura) e as abas **Alunos e notas** — matriz aluno × matéria com número de chamada fixo, nota única por matéria e percentual de falta, editável apenas nas matérias do professor logado -, **Critérios** — cadastro dos critérios da matéria pelo professor, avaliação de cada critério por aluno, nota prevista e geração das notas — e **Presença**, com o lançamento de chamada da própria turma (mesma tela de `/professor/presenca`, sem precisar escolher a turma). Se o semestre ativo ainda não tem todos os professores e o horário, aparece um aviso com o atalho **Definir professores e horário**.
+- **Detalhes da turma** (`/professor/turmas/:id`): progresso das aulas por matéria (calculado pelas chamadas salvas), professores responsáveis, horário da turma, seletor de **semestre** (o ativo ou um concluído, em modo somente leitura) e as abas **Alunos e notas** — matriz aluno × matéria com número de chamada fixo, nota única por matéria e percentual de falta, editável apenas nas matérias do professor logado -, **Critérios** — cadastro dos critérios da matéria pelo professor, avaliação de cada critério por aluno, nota prevista, geração das notas e **Regras de nota** (Tabela de Níveis de Desempenho) — e **Presença**, com o lançamento de chamada da própria turma (mesma tela de `/professor/presenca`, sem precisar escolher a turma). Se o semestre ativo ainda não tem todos os professores e o horário, aparece um aviso com o atalho **Definir professores e horário**.
 - **Configurar semestre** (`/professor/turmas/:id/semestre`): depois do fechamento, define o professor de cada matéria do semestre ativo e monta o horário dele. Mostra um checklist (professores e carga semanal) e libera o retorno à turma quando os dois estão prontos. O horário dos semestres anteriores fica preservado.
 - **Horários** (`/professor/horarios`): por turma e semestre, montar a ordem dos blocos de aula (matéria + quantidade de aulas, reordenáveis).
 - **Presença** (`/professor/presenca`): a chamada é montada a partir do horário do dia selecionado; as faltas são lançadas por bloco, com atalhos para "presente o dia todo", "falta o dia todo", "chegou atrasado" e "saiu mais cedo". A data é escolhida em um calendário que marca com um ponto verde os dias em que a chamada da turma já foi salva (e avisa quando o dia selecionado já tem chamada). Uma chamada lançada no dia errado pode ser excluída com confirmação, removendo os registros daquele dia.
@@ -211,6 +211,7 @@ Todas as tabelas ficam em `public` e usam UUID como PK.
 | `subject_capabilities` | `subject_id`, `kind` (`basica/tecnica/socioemocional`), `position`, `description` | Capacidades do plano de curso |
 | `capability_criteria` | `capability_id`, `kind` (`desejavel/critico`), `position`, `description` | Critérios de avaliação de cada capacidade |
 | `criterion_assessments` | `criterion_id`, `student_id`, `class_subject_id`, `met`, `assessed_by`, `assessed_at` | Atendimento de cada critério por aluno |
+| `subject_grade_levels` | `subject_id`, `level`, `grade`, `critical_mode/min/max`, `desirable_mode/min/max`, `description` | Tabela de Níveis de Desempenho da matéria |
 | `course_plan_imports` | `course_id`, `file_name`, `file_hash`, `ucs_count`, `warnings`, `imported_by` | Histórico de importações do plano de curso |
 | `classes` | `name`, `year`, `semester` (1–12), `course_id`, `city`, `teacher_id`, `course` (legado) | Turmas |
 | `class_semesters` | `class_id`, `semester_number`, `status` (`pendente/ativo/concluido`), `closed_at` | Progresso do curso dentro da turma (um ativo por turma) |
@@ -301,13 +302,19 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
   lançamento de notas** da matéria com uma mensagem clara. A view
   `subject_criteria_status` resume capacidades, critérios e pendências por matéria.
 - **Avaliação por aluno**: a aba **Critérios** da turma grava o atendimento de cada
-  critério em `criterion_assessments` (um registro por aluno/vínculo/critério). A capacidade
-  é atingida com **todos os críticos** e o mínimo de desejáveis configurado por matéria
-  (`subjects.min_desirable_percent`, padrão 60%). A **nota da matéria** é a porcentagem de
-  capacidades atingidas (0–100).
+  critério em `criterion_assessments` (um registro por aluno/vínculo/critério).
+- **Regras de nota (Tabela de Níveis de Desempenho)**: a mesma aba tem **Regras de nota**.
+  Cada nível (`subject_grade_levels`) define uma faixa de critérios críticos e/ou
+  desejáveis e a nota. O aluno recebe o nível de maior número que casar; o botão **Usar
+  tabela de exemplo** cria o modelo de 10 níveis (100 a 10). A tabela é por matéria e vale
+  para todas as turmas dela.
+- **Sem tabela de níveis**, vale a fórmula alternativa: capacidade atingida com **todos os
+  críticos** e o mínimo de desejáveis (`subjects.min_desirable_percent`, padrão 60%); nota =
+  porcentagem de capacidades atingidas (0–100).
 - `save_criterion_assessments` salva um aluno e atualiza a nota; `generate_grades_from_criteria`
-  recalcula a turma inteira e grava em `grades`. As RPCs `student_capability_status`,
-  `class_criteria_summary` e `student_criteria_detail` alimentam a tela e os previews.
+  recalcula a matéria e grava em `grades`. As RPCs `student_capability_status`,
+  `student_grade_result`, `resolve_grade_level`, `class_criteria_summary` e
+  `student_criteria_detail` alimentam a tela e os previews.
 - Detalhes em `docs/criterios-e-notas.md`.
 
 **Frequência**

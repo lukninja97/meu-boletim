@@ -8,6 +8,7 @@ aluno.
 
 ```
 subjects 1─N subject_capabilities 1─N capability_criteria
+subjects 1─N subject_grade_levels
 class_subjects 1─N criterion_assessments N─1 capability_criteria
 enrollments (aluno) 1─N criterion_assessments
 ```
@@ -33,10 +34,45 @@ enrollments (aluno) 1─N criterion_assessments
 Só as RPCs `save_criterion_assessments` e `generate_grades_from_criteria` escrevem nessa
 tabela; a policy de leitura libera o próprio aluno, professores e coordenação.
 
-## Fórmula da nota
+## Nota pela Tabela de Níveis de Desempenho
 
-Cada matéria tem `subjects.min_desirable_percent` (padrão **60%**, editável em
-**Matérias → Configurar matéria**).
+Cada matéria pode ter uma **Tabela de Níveis de Desempenho** própria
+(`subject_grade_levels`), montada em **Turma → Critérios → Regras de nota** (professor) ou
+**Matérias → ícone de capacidades → Regras de nota** (coordenação).
+
+Cada linha define:
+
+| Campo | Regra |
+| --- | --- |
+| `level` | Número do nível (ex.: 10, 9, ... 1); único por matéria. |
+| `grade` | Nota de 0 a 100 quando a regra casar. |
+| `critical_mode` | `all` (todos os críticos), `any` (não exige) ou `range` (faixa). |
+| `critical_min`, `critical_max` | Faixa de críticos; `critical_max` nulo = sem teto. |
+| `desirable_mode`, `desirable_min`, `desirable_max` | O mesmo para os desejáveis. |
+| `description` | Texto do nível (ex.: "Atingiu todos os críticos e de 5 a 7 desejáveis"). |
+
+O aluno recebe a regra de **maior `level`** que casar com os totais de critérios
+atendidos na matéria. A tabela de exemplo (botão **Usar tabela de exemplo**) reproduz o
+modelo anexado:
+
+| Nível | Nota | Críticos | Desejáveis |
+| --- | --- | --- | --- |
+| 10 | 100 | Todos | Todos |
+| 9 | 90 | Todos | 8 a 9 |
+| 8 | 80 | Todos | 5 a 7 |
+| 7 | 70 | Todos | 3 a 4 |
+| 6 | 60 | Todos | 1 a 2 |
+| 5 | 50 | Todos | 0 |
+| 4 | 40 | 9 a 11 | — |
+| 3 | 30 | 5 a 8 | — |
+| 2 | 20 | 1 a 4 | — |
+| 1 | 10 | 0 | — |
+
+## Fórmula alternativa (sem tabela)
+
+Se a matéria **não tiver nenhuma regra** cadastrada, continua valendo a fórmula por
+capacidades. Cada matéria tem `subjects.min_desirable_percent` (padrão **60%**, editável
+em **Matérias → Configurar matéria**).
 
 Uma capacidade é **atingida** quando:
 
@@ -81,6 +117,9 @@ Exemplos com 9 capacidades e mínimo de 60%:
 7. Matérias sem capacidades não são bloqueadas — não há capacidade pendente.
 8. A avaliação e a geração de notas são restritas ao **professor da matéria** e à
    **coordenação** (verificado nas RPCs `security definer`).
+9. A **Tabela de Níveis de Desempenho** também é gerenciada pelo professor da matéria ou
+   pela coordenação (`subject_grade_levels`). Se a matéria tiver tabela, ela prevalece;
+   sem tabela, vale a fórmula por capacidades.
 
 ## Fluxo na tela
 
@@ -97,6 +136,17 @@ Exemplos com 9 capacidades e mínimo de 60%:
 
 A coordenação pode fazer o mesmo pela tela **Matérias**, que também permite configurar o
 mínimo de desejáveis no ícone de engrenagem da matéria.
+
+### Regras de nota (Tabela de Níveis de Desempenho)
+
+1. Na aba **Critérios**, clique em **Regras de nota**.
+2. Use **Usar tabela de exemplo** para criar os 10 níveis do modelo anexado ou
+   **Adicionar nível** para montar a sua tabela.
+3. Cada nível define o número, a nota, a condição dos críticos (todos / faixa / não exige),
+   a condição dos desejáveis e a descrição.
+4. Ao salvar uma avaliação, o sistema escolhe o nível de maior número que casar e grava a
+   nota correspondente em `grades`.
+5. As regras valem para todas as turmas daquela matéria.
 
 ### Avaliação por aluno (professor / coordenação)
 
@@ -119,6 +169,7 @@ mínimo de desejáveis no ícone de engrenagem da matéria.
 | `capability_criteria`, view, triggers e importação | `supabase/migrations/20261207000400_criterios_capacidades.sql` |
 | `criterion_assessments`, funções e geração de notas | `supabase/migrations/20261207000500_avaliacao_criterios.sql` |
 | Permissão do professor para cadastrar critérios | `supabase/migrations/20261207000600_professor_cadastra_criterios.sql` |
+| Tabela de Níveis de Desempenho e cálculo da nota por nível | `supabase/migrations/20261207000700_niveis_desempenho.sql` |
 
 ### Funções
 
@@ -129,6 +180,8 @@ mínimo de desejáveis no ícone de engrenagem da matéria.
 | `student_criteria_detail(p_class_subject_id, p_student_id)` | Critérios do aluno com o estado de atendimento, para o diálogo. |
 | `save_criterion_assessments(p_class_subject_id, p_student_id, p_met_criterion_ids)` | Substitui a avaliação do aluno, valida a matéria e grava a nota. |
 | `generate_grades_from_criteria(p_class_subject_id)` | Recalcula e grava a nota de todos os alunos ativos; devolve alunos e média. |
+| `resolve_grade_level(subject_id, crit_met, crit_total, des_met, des_total)` | Escolhe o nível de maior número que casa com os totais de critérios. |
+| `student_grade_result(class_subject_id, student_id)` | Totais do aluno, nível e nota (tabela de níveis ou fórmula alternativa). |
 
 A view `subject_criteria_status` devolve, por matéria: `capabilities` (total),
 `criteria` (cadastrados) e `pending` (capacidades sem nenhum critério).
@@ -148,7 +201,10 @@ Em transação com `rollback` no banco de produção:
 - `save_criterion_assessments` grava a nota em `grades`;
 - `generate_grades_from_criteria` grava os 3 alunos avaliados e devolve média 66,7;
 - professor insere critério numa capacidade de matéria que leciona → permitido;
-- professor tenta inserir em matéria de outro professor → bloqueado pela RLS.
+- professor tenta inserir em matéria de outro professor → bloqueado pela RLS;
+- tabela de níveis: aluno com tudo → nível 10/nota 100; só críticos → nível 5/nota 50;
+  nenhum critério → nível 1/nota 10;
+- sem tabela de níveis, a nota volta à fórmula por capacidades (100 e 0 nos mesmos casos).
 
 ## Próximos passos
 

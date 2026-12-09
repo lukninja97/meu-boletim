@@ -568,6 +568,59 @@ export type Database = {
           },
         ]
       }
+      subject_grade_levels: {
+        Row: {
+          created_at: string
+          critical_max: number | null
+          critical_min: number
+          critical_mode: string
+          description: string
+          desirable_max: number | null
+          desirable_min: number
+          desirable_mode: string
+          grade: number
+          id: string
+          level: number
+          subject_id: string
+        }
+        Insert: {
+          created_at?: string
+          critical_max?: number | null
+          critical_min?: number
+          critical_mode?: string
+          description?: string
+          desirable_max?: number | null
+          desirable_min?: number
+          desirable_mode?: string
+          grade: number
+          id?: string
+          level: number
+          subject_id: string
+        }
+        Update: {
+          created_at?: string
+          critical_max?: number | null
+          critical_min?: number
+          critical_mode?: string
+          description?: string
+          desirable_max?: number | null
+          desirable_min?: number
+          desirable_mode?: string
+          grade?: number
+          id?: string
+          level?: number
+          subject_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subject_grade_levels_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subjects: {
         Row: {
           code: string
@@ -647,7 +700,8 @@ export type Database = {
           capabilities_attained: number
           criteria_total: number
           criteria_met: number
-          grade: number | null
+          performance_level: number | null
+          grade: number
         }[]
       }
       generate_grades_from_criteria: {
@@ -698,6 +752,38 @@ export type Database = {
           met: boolean
           capability_attained: boolean
           min_desirable_percent: number
+        }[]
+      }
+      student_grade_result: {
+        Args: {
+          p_class_subject_id: string
+          p_student_id: string
+        }
+        Returns: {
+          performance_level: number | null
+          grade: number
+          capabilities_total: number
+          capabilities_attained: number
+          criteria_total: number
+          criteria_met: number
+          critical_total: number
+          critical_met: number
+          desirable_total: number
+          desirable_met: number
+        }[]
+      }
+      resolve_grade_level: {
+        Args: {
+          p_subject_id: string
+          p_critical_met: number
+          p_critical_total: number
+          p_desirable_met: number
+          p_desirable_total: number
+        }
+        Returns: {
+          performance_level: number
+          grade: number
+          description: string
         }[]
       }
       has_role: {

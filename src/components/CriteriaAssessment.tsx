@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ClipboardCheck, ListChecks, RefreshCw, Save, Sparkles } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, ListChecks, RefreshCw, Save, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SubjectCriteriaPanel } from "@/components/CapabilityCriteria";
+import GradeRules from "@/components/GradeRules";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +27,7 @@ interface SummaryRow {
   capabilities_attained: number;
   criteria_total: number;
   criteria_met: number;
+  performance_level: number | null;
   grade: number | null;
 }
 
@@ -41,6 +43,20 @@ interface DetailRow {
   met: boolean;
   capability_attained: boolean;
   min_desirable_percent: number;
+}
+
+type RuleMode = "all" | "any" | "range";
+
+interface GradeRuleRow {
+  level: number;
+  grade: number;
+  description: string;
+  critical_mode: RuleMode;
+  critical_min: number;
+  critical_max: number | null;
+  desirable_mode: RuleMode;
+  desirable_min: number;
+  desirable_max: number | null;
 }
 
 interface CriteriaMeta {
@@ -76,6 +92,7 @@ const CriteriaAssessment = ({
   const [generating, setGenerating] = useState(false);
   const [dialogStudent, setDialogStudent] = useState<SummaryRow | null>(null);
   const [criteriaOpen, setCriteriaOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -222,6 +239,11 @@ const CriteriaAssessment = ({
             </Button>
           )}
           {canEdit && (
+            <Button variant="outline" size="sm" onClick={() => setRulesOpen(true)}>
+              <SlidersHorizontal className="mr-2 h-4 w-4" /> Regras de nota
+            </Button>
+          )}
+          {canEdit && (
             <Button size="sm" onClick={generate} disabled={!ready || generating || loading}>
               <Sparkles className="mr-2 h-4 w-4" />
               {generating ? "Gerando..." : "Gerar notas"}
@@ -269,6 +291,7 @@ const CriteriaAssessment = ({
                 <TableHead>Aluno</TableHead>
                 <TableHead className="text-center">Capacidades</TableHead>
                 <TableHead className="text-center">Critérios</TableHead>
+                <TableHead className="text-center">Nível</TableHead>
                 <TableHead className="text-center">Nota</TableHead>
                 <TableHead>Situação</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
@@ -289,6 +312,13 @@ const CriteriaAssessment = ({
                     </TableCell>
                     <TableCell className="text-center">
                       {student.criteria_met}/{student.criteria_total}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      {student.performance_level === null ? (
+                        <span className="text-sm text-muted-foreground">—</span>
+                      ) : (
+                        <Badge variant="outline">{student.performance_level}</Badge>
+                      )}
                     </TableCell>
                     <TableCell className="text-center">
                       {grade === null ? (
@@ -336,7 +366,7 @@ const CriteriaAssessment = ({
               })}
               {summary.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={8} className="text-center text-sm text-muted-foreground">
                     Nenhum aluno ativo nesta turma.
                   </TableCell>
                 </TableRow>
@@ -370,12 +400,36 @@ const CriteriaAssessment = ({
       )}
 
       {selected && (
+        <Dialog open={rulesOpen} onOpenChange={setRulesOpen}>
+          <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Regras de nota</DialogTitle>
+              <DialogDescription>
+                {selected.code} — {selected.name}
+              </DialogDescription>
+            </DialogHeader>
+            <GradeRules
+              subjectId={selected.subjectId}
+              canEdit={canEdit}
+              onChanged={() => setRefreshKey((value) => value + 1)}
+            />
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setRulesOpen(false)}>
+                Fechar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {selected && (
         <CriteriaDialog
           open={!!dialogStudent}
           onOpenChange={(open) => {
             if (!open) setDialogStudent(null);
           }}
           classSubjectId={selected.classSubjectId}
+          subjectId={selected.subjectId}
           subjectCode={selected.code}
           student={dialogStudent}
           canEdit={canEdit}
@@ -394,6 +448,7 @@ interface CriteriaDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   classSubjectId: string;
+  subjectId: string;
   subjectCode: string;
   student: SummaryRow | null;
   canEdit: boolean;
@@ -404,12 +459,14 @@ const CriteriaDialog = ({
   open,
   onOpenChange,
   classSubjectId,
+  subjectId,
   subjectCode,
   student,
   canEdit,
   onSaved,
 }: CriteriaDialogProps) => {
   const [rows, setRows] = useState<DetailRow[]>([]);
+  const [rules, setRules] = useState<GradeRuleRow[]>([]);
   const [met, setMet] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -420,27 +477,47 @@ const CriteriaDialog = ({
     let cancelled = false;
     setLoading(true);
     setRows([]);
+    setRules([]);
     setMet(new Set());
 
     (async () => {
-      const { data, error } = await supabase.rpc("student_criteria_detail", {
-        p_class_subject_id: classSubjectId,
-        p_student_id: student.student_id,
-      });
+      const [detailRes, rulesRes] = await Promise.all([
+        supabase.rpc("student_criteria_detail", {
+          p_class_subject_id: classSubjectId,
+          p_student_id: student.student_id,
+        }),
+        supabase
+          .from("subject_grade_levels")
+          .select(
+            "level, grade, description, critical_mode, critical_min, critical_max, desirable_mode, desirable_min, desirable_max"
+          )
+          .eq("subject_id", subjectId)
+          .order("level", { ascending: false }),
+      ]);
+
       if (cancelled) return;
 
-      if (error) {
+      if (detailRes.error) {
         toast({
           title: "Erro ao carregar os critérios do aluno",
-          description: error.message,
+          description: detailRes.error.message,
           variant: "destructive",
         });
         setLoading(false);
         return;
       }
 
-      const list = (data as DetailRow[] | null) || [];
+      if (rulesRes.error) {
+        toast({
+          title: "Erro ao carregar as regras de nota",
+          description: rulesRes.error.message,
+          variant: "destructive",
+        });
+      }
+
+      const list = (detailRes.data as DetailRow[] | null) || [];
       setRows(list);
+      setRules((rulesRes.data as GradeRuleRow[] | null) || []);
       setMet(new Set(list.filter((row) => row.met).map((row) => row.criterion_id)));
       setLoading(false);
     })();
@@ -448,7 +525,7 @@ const CriteriaDialog = ({
     return () => {
       cancelled = true;
     };
-  }, [open, classSubjectId, student]);
+  }, [open, classSubjectId, subjectId, student]);
 
   const threshold = rows[0]?.min_desirable_percent ?? 60;
 
@@ -474,9 +551,46 @@ const CriteriaDialog = ({
   };
 
   const attainedGroups = groups.filter((group) => attained(group.criteria)).length;
-  const gradePreview = groups.length
-    ? Math.round((100 * attainedGroups) / groups.length)
-    : 0;
+
+  const matchesMode = (
+    mode: RuleMode,
+    value: number,
+    total: number,
+    min: number,
+    max: number | null
+  ) => {
+    if (mode === "any") return true;
+    if (mode === "all") return value === total;
+    return value >= min && (max === null || value <= max);
+  };
+
+  const criticalRows = rows.filter((row) => row.criterion_kind === "critico");
+  const desirableRows = rows.filter((row) => row.criterion_kind === "desejavel");
+  const criticalMet = criticalRows.filter((row) => met.has(row.criterion_id)).length;
+  const desirableMet = desirableRows.filter((row) => met.has(row.criterion_id)).length;
+
+  const matchedRule =
+    rules.find(
+      (rule) =>
+        matchesMode(
+          rule.critical_mode,
+          criticalMet,
+          criticalRows.length,
+          rule.critical_min,
+          rule.critical_max
+        ) &&
+        matchesMode(
+          rule.desirable_mode,
+          desirableMet,
+          desirableRows.length,
+          rule.desirable_min,
+          rule.desirable_max
+        )
+    ) ?? null;
+
+  const fallbackGrade = groups.length ? Math.round((100 * attainedGroups) / groups.length) : 0;
+  const gradePreview = matchedRule ? matchedRule.grade : fallbackGrade;
+  const levelPreview = matchedRule ? matchedRule.level : null;
 
   const toggle = (criterionId: string) => {
     if (!canEdit) return;
@@ -512,13 +626,16 @@ const CriteriaDialog = ({
 
     const result = data as {
       grade?: number;
+      level?: number | null;
       capabilities_attained?: number;
       capabilities_total?: number;
     } | null;
 
     toast({
       title: "Avaliação salva",
-      description: `Nota ${result?.grade ?? 0} · ${result?.capabilities_attained ?? 0}/${
+      description: `Nota ${result?.grade ?? 0}${
+        result?.level != null ? ` · Nível ${result.level}` : ""
+      } · ${result?.capabilities_attained ?? 0}/${
         result?.capabilities_total ?? 0
       } capacidades atingidas.`,
     });
@@ -546,8 +663,13 @@ const CriteriaDialog = ({
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 p-3 text-sm">
               <span className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-primary" />
-                Nota prevista: <strong>{gradePreview}</strong> · {attainedGroups}/{groups.length}{" "}
-                capacidades
+                Nota prevista: <strong>{gradePreview}</strong>
+                {levelPreview !== null && (
+                  <>
+                    {" "}· Nível <strong>{levelPreview}</strong>
+                  </>
+                )}{" "}
+                · {attainedGroups}/{groups.length} capacidades
               </span>
               {canEdit && (
                 <div className="flex gap-2">
@@ -569,6 +691,15 @@ const CriteriaDialog = ({
             <p className="text-xs text-muted-foreground">
               Para atingir a capacidade: todos os critérios críticos e pelo menos{" "}
               <strong>{threshold}%</strong> dos desejáveis.
+              {matchedRule && (
+                <>
+                  {" "}A nota segue a tabela de níveis:{" "}
+                  <strong>
+                    Nível {matchedRule.level} (nota {matchedRule.grade})
+                  </strong>
+                  {matchedRule.description ? ` — ${matchedRule.description}` : ""}.
+                </>
+              )}
             </p>
 
             <div className="space-y-3">
