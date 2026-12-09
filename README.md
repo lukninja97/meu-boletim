@@ -302,7 +302,10 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
   lançamento de notas** da matéria com uma mensagem clara. A view
   `subject_criteria_status` resume capacidades, critérios e pendências por matéria.
 - **Avaliação por aluno**: a aba **Critérios** da turma grava o atendimento de cada
-  critério em `criterion_assessments` (um registro por aluno/vínculo/critério).
+  critério em `criterion_assessments` (um registro por aluno/vínculo/critério). Na primeira
+  avaliação, os critérios **Críticos** já vêm marcados como atingidos; desmarque os não
+  atingidos. Toda a avaliação é gravada (atingido ou não), o que distingue "sem avaliação"
+  de "avaliado com zero critérios".
 - **Regras de nota (Tabela de Níveis de Desempenho)**: a mesma aba tem **Regras de nota**.
   Cada nível (`subject_grade_levels`) define uma faixa de critérios críticos e/ou
   desejáveis e a nota. O aluno recebe o nível de maior número que casar; o botão **Usar

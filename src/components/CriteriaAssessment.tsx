@@ -27,6 +27,7 @@ interface SummaryRow {
   capabilities_attained: number;
   criteria_total: number;
   criteria_met: number;
+  assessed: boolean;
   performance_level: number | null;
   grade: number | null;
 }
@@ -41,6 +42,7 @@ interface DetailRow {
   criterion_position: number;
   criterion_description: string;
   met: boolean;
+  assessed: boolean;
   capability_attained: boolean;
   min_desirable_percent: number;
 }
@@ -299,7 +301,7 @@ const CriteriaAssessment = ({
             </TableHeader>
             <TableBody>
               {summary.map((student) => {
-                const evaluated = student.criteria_met > 0;
+                const evaluated = student.assessed;
                 const grade = evaluated ? student.grade : null;
                 return (
                   <TableRow key={student.student_id}>
@@ -516,9 +518,14 @@ const CriteriaDialog = ({
       }
 
       const list = (detailRes.data as DetailRow[] | null) || [];
+      const anyAssessed = list.some((row) => row.assessed);
+      const initialMet = anyAssessed
+        ? list.filter((row) => row.met)
+        : list.filter((row) => row.criterion_kind === "critico");
+
       setRows(list);
       setRules((rulesRes.data as GradeRuleRow[] | null) || []);
-      setMet(new Set(list.filter((row) => row.met).map((row) => row.criterion_id)));
+      setMet(new Set(initialMet.map((row) => row.criterion_id)));
       setLoading(false);
     })();
 
@@ -701,6 +708,12 @@ const CriteriaDialog = ({
                 </>
               )}
             </p>
+            {!rows.some((row) => row.assessed) && (
+              <p className="text-xs text-muted-foreground">
+                Os critérios <strong>Críticos</strong> já começam marcados. Desmarque os que o
+                aluno não atingiu.
+              </p>
+            )}
 
             <div className="space-y-3">
               {groups.map((group) => {

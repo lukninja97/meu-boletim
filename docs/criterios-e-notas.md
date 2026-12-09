@@ -34,6 +34,11 @@ enrollments (aluno) 1─N criterion_assessments
 Só as RPCs `save_criterion_assessments` e `generate_grades_from_criteria` escrevem nessa
 tabela; a policy de leitura libera o próprio aluno, professores e coordenação.
 
+A avaliação grava **todos os critérios** da matéria, com `met` verdadeiro ou falso. Isso
+distingue "ainda não avaliado" (nenhuma linha) de "avaliado com o critério não atingido"
+(linha com `met = false`). Na primeira abertura, os critérios **Críticos** vêm marcados
+como atingidos; o professor desmarca os que o aluno não atingiu.
+
 ## Nota pela Tabela de Níveis de Desempenho
 
 Cada matéria pode ter uma **Tabela de Níveis de Desempenho** própria
@@ -153,8 +158,9 @@ mínimo de desejáveis no ícone de engrenagem da matéria.
 1. **Turma → Critérios**.
 2. Escolha a matéria. A tabela mostra por aluno: capacidades atingidas, critérios
    atendidos, nota prevista e situação.
-3. **Avaliar** abre os critérios agrupados por capacidade. Marque os atendidos; o rodapé
-   mostra a **nota prevista** antes de salvar.
+3. **Avaliar** abre os critérios agrupados por capacidade. Na primeira avaliação, os
+   **Críticos** já vêm marcados; desmarque os não atingidos. O rodapé mostra a **nota
+   prevista** antes de salvar.
 4. **Salvar avaliação** regrava os critérios do aluno e atualiza a nota da matéria.
 5. **Gerar notas** recalcula e grava a nota de todos os alunos ativos da matéria na
    tabela `grades`, que alimenta a matriz **Alunos e notas**, o boletim do aluno e o
@@ -170,6 +176,7 @@ mínimo de desejáveis no ícone de engrenagem da matéria.
 | `criterion_assessments`, funções e geração de notas | `supabase/migrations/20261207000500_avaliacao_criterios.sql` |
 | Permissão do professor para cadastrar critérios | `supabase/migrations/20261207000600_professor_cadastra_criterios.sql` |
 | Tabela de Níveis de Desempenho e cálculo da nota por nível | `supabase/migrations/20261207000700_niveis_desempenho.sql` |
+| Crítico começa atingido e gravação de todos os critérios | `supabase/migrations/20261207000800_criterio_critico_padrao_atingido.sql` |
 
 ### Funções
 
@@ -204,7 +211,9 @@ Em transação com `rollback` no banco de produção:
 - professor tenta inserir em matéria de outro professor → bloqueado pela RLS;
 - tabela de níveis: aluno com tudo → nível 10/nota 100; só críticos → nível 5/nota 50;
   nenhum critério → nível 1/nota 10;
-- sem tabela de níveis, a nota volta à fórmula por capacidades (100 e 0 nos mesmos casos).
+- sem tabela de níveis, a nota volta à fórmula por capacidades (100 e 0 nos mesmos casos);
+- avaliar com todos os críticos desmarcados grava as linhas com `met = false` e mantém o
+  aluno como avaliado; **Gerar notas** grava apenas alunos avaliados.
 
 ## Próximos passos
 

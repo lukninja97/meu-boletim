@@ -700,6 +700,7 @@ export type Database = {
           capabilities_attained: number
           criteria_total: number
           criteria_met: number
+          assessed: boolean
           performance_level: number | null
           grade: number
         }[]
@@ -750,6 +751,7 @@ export type Database = {
           criterion_position: number
           criterion_description: string
           met: boolean
+          assessed: boolean
           capability_attained: boolean
           min_desirable_percent: number
         }[]
