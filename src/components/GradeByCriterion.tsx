@@ -262,17 +262,19 @@ const GradeByCriterion = ({
                 ? "As células ainda não avaliadas seguem o padrão (críticos marcados). Para gravar, altere o que precisar e clique em Salvar avaliação."
                 : "Somente leitura."}
             </p>
-            <div className="max-h-[60vh] overflow-auto rounded-md border">
-              <Table className="min-w-max">
+            <Table
+              className="min-w-max"
+              containerClassName="max-h-[62vh] rounded-md border"
+            >
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="sticky left-0 z-10 min-w-[280px] bg-background">
+                    <TableHead className="sticky left-0 top-0 z-30 max-w-[50vw] min-w-[280px] bg-background">
                       Critério
                     </TableHead>
                     {students.map((student) => (
                       <TableHead
                         key={student.student_id}
-                        className="min-w-[92px] px-2 text-center align-bottom"
+                        className="sticky top-0 z-20 min-w-[92px] bg-background px-2 text-center align-bottom"
                       >
                         <div className="text-[11px] font-normal text-muted-foreground">
                           {student.roll_number ?? "—"}
@@ -290,22 +292,25 @@ const GradeByCriterion = ({
                 <TableBody>
                   {capabilityGroups.map(([capabilityId, group]) => (
                     <Fragment key={capabilityId}>
-                      <TableRow className="bg-muted/60">
+                      <TableRow className="bg-muted">
                         <TableCell
                           colSpan={students.length + 1}
-                          className="sticky left-0 z-10 bg-muted/60 py-2 text-xs font-semibold"
+                          className="sticky left-0 z-10 max-w-[50vw] bg-muted py-2 text-xs font-semibold"
                         >
-                          <Badge variant="outline" className="mr-2">
-                            {CAP_KIND_LABEL[group[0].capability_kind] ?? group[0].capability_kind}
-                          </Badge>
-                          {group[0].capability_description}
+                          <div className="flex max-w-[50vw] items-center gap-1 break-words">
+                            <Badge variant="outline" className="shrink-0">
+                              {CAP_KIND_LABEL[group[0].capability_kind] ??
+                                group[0].capability_kind}
+                            </Badge>
+                            <span className="min-w-0">{group[0].capability_description}</span>
+                          </div>
                         </TableCell>
                       </TableRow>
                       {group.map((criterion) => (
                         <TableRow key={criterion.criterion_id}>
-                          <TableCell className="sticky left-0 z-10 bg-background align-top">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="space-y-1">
+                          <TableCell className="sticky left-0 z-10 max-w-[50vw] min-w-[280px] bg-background align-top">
+                            <div className="flex max-w-[50vw] items-start justify-between gap-3">
+                              <div className="min-w-0 space-y-1">
                                 <Badge
                                   variant={
                                     criterion.criterion_kind === "critico" ? "default" : "secondary"
@@ -313,7 +318,9 @@ const GradeByCriterion = ({
                                 >
                                   {criterion.criterion_kind === "critico" ? "Crítico" : "Desejável"}
                                 </Badge>
-                                <p className="text-sm">{criterion.criterion_description}</p>
+                                <p className="break-words text-sm">
+                                  {criterion.criterion_description}
+                                </p>
                               </div>
                               {canEdit && (
                                 <div className="flex shrink-0 gap-1">
@@ -364,7 +371,6 @@ const GradeByCriterion = ({
                   ))}
                 </TableBody>
               </Table>
-            </div>
             {touched.size > 0 && (
               <p className="text-xs text-muted-foreground">
                 {touched.size} marcação(ões) alterada(s) ainda não salva(s).
