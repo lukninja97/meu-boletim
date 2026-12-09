@@ -256,19 +256,19 @@ const GradeByCriterion = ({
             Nenhum critério cadastrado nesta matéria.
           </p>
         ) : (
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <p className="text-xs text-muted-foreground">
               {canEdit
                 ? "As células ainda não avaliadas seguem o padrão (críticos marcados). Para gravar, altere o que precisar e clique em Salvar avaliação."
                 : "Somente leitura."}
             </p>
             <Table
-              className="min-w-max"
-              containerClassName="max-h-[62vh] rounded-md border"
+              className="min-w-max border-separate border-spacing-0 [&_td]:border-b [&_th]:border-b"
+              containerClassName="max-h-[62vh] min-w-0 rounded-md border"
             >
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="sticky left-0 top-0 z-30 max-w-[50vw] min-w-[280px] bg-background">
+                    <TableHead className="sticky left-0 top-0 z-30 max-w-[50vw] min-w-[280px] border-r bg-background">
                       Critério
                     </TableHead>
                     {students.map((student) => (
@@ -295,7 +295,7 @@ const GradeByCriterion = ({
                       <TableRow className="bg-muted">
                         <TableCell
                           colSpan={students.length + 1}
-                          className="sticky left-0 z-10 max-w-[50vw] bg-muted py-2 text-xs font-semibold"
+                          className="sticky left-0 z-10 max-w-[50vw] border-r bg-muted py-2 text-xs font-semibold"
                         >
                           <div className="flex max-w-[50vw] items-center gap-1 break-words">
                             <Badge variant="outline" className="shrink-0">
@@ -308,7 +308,7 @@ const GradeByCriterion = ({
                       </TableRow>
                       {group.map((criterion) => (
                         <TableRow key={criterion.criterion_id}>
-                          <TableCell className="sticky left-0 z-10 max-w-[50vw] min-w-[280px] bg-background align-top">
+                          <TableCell className="sticky left-0 z-10 max-w-[50vw] min-w-[280px] border-r bg-background align-top">
                             <div className="flex max-w-[50vw] items-start justify-between gap-3">
                               <div className="min-w-0 space-y-1">
                                 <Badge
