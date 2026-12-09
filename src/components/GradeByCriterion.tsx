@@ -287,6 +287,11 @@ const GradeByCriterion = ({
                         </div>
                       </TableHead>
                     ))}
+                    {canEdit && (
+                      <TableHead className="sticky right-0 top-0 z-30 min-w-[128px] border-l bg-background text-right">
+                        Ações
+                      </TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -294,7 +299,7 @@ const GradeByCriterion = ({
                     <Fragment key={capabilityId}>
                       <TableRow className="bg-muted">
                         <TableCell
-                          colSpan={students.length + 1}
+                          colSpan={students.length + 1 + (canEdit ? 1 : 0)}
                           className="sticky left-0 z-10 max-w-[50vw] border-r bg-muted py-2 text-xs font-semibold"
                         >
                           <div className="flex max-w-[50vw] items-center gap-1 break-words">
@@ -309,39 +314,17 @@ const GradeByCriterion = ({
                       {group.map((criterion) => (
                         <TableRow key={criterion.criterion_id}>
                           <TableCell className="sticky left-0 z-10 max-w-[50vw] min-w-[280px] border-r bg-background align-top">
-                            <div className="flex max-w-[50vw] items-start justify-between gap-3">
-                              <div className="min-w-0 space-y-1">
-                                <Badge
-                                  variant={
-                                    criterion.criterion_kind === "critico" ? "default" : "secondary"
-                                  }
-                                >
-                                  {criterion.criterion_kind === "critico" ? "Crítico" : "Desejável"}
-                                </Badge>
-                                <p className="break-words text-sm">
-                                  {criterion.criterion_description}
-                                </p>
-                              </div>
-                              {canEdit && (
-                                <div className="flex shrink-0 gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 px-2 text-xs"
-                                    onClick={() => setRow(criterion.criterion_id, true)}
-                                  >
-                                    Todos
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 px-2 text-xs"
-                                    onClick={() => setRow(criterion.criterion_id, false)}
-                                  >
-                                    Nenhum
-                                  </Button>
-                                </div>
-                              )}
+                            <div className="min-w-0 max-w-[50vw] space-y-1">
+                              <Badge
+                                variant={
+                                  criterion.criterion_kind === "critico" ? "default" : "secondary"
+                                }
+                              >
+                                {criterion.criterion_kind === "critico" ? "Crítico" : "Desejável"}
+                              </Badge>
+                              <p className="break-words text-sm">
+                                {criterion.criterion_description}
+                              </p>
                             </div>
                           </TableCell>
                           {students.map((student) => {
@@ -365,6 +348,28 @@ const GradeByCriterion = ({
                               </TableCell>
                             );
                           })}
+                          {canEdit && (
+                            <TableCell className="sticky right-0 z-10 border-l bg-background text-right">
+                              <div className="flex justify-end gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={() => setRow(criterion.criterion_id, true)}
+                                >
+                                  Todos
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={() => setRow(criterion.criterion_id, false)}
+                                >
+                                  Nenhum
+                                </Button>
+                              </div>
+                            </TableCell>
+                          )}
                         </TableRow>
                       ))}
                     </Fragment>
