@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CapabilityCriteria } from "@/components/CapabilityCriteria";
+import ImportTeachingPlanDialog from "@/components/ImportTeachingPlanDialog";
 import GradeRules from "@/components/GradeRules";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -70,6 +71,7 @@ const Materias = () => {
   const [capabilities, setCapabilities] = useState<Capability[]>([]);
   const [capsLoading, setCapsLoading] = useState(false);
   const [criteriaStatus, setCriteriaStatus] = useState<Record<string, CriteriaStatus>>({});
+  const [importOpen, setImportOpen] = useState(false);
 
   const openCapabilities = async (subject: Subject) => {
     setViewing(subject);
@@ -463,6 +465,11 @@ const Materias = () => {
               atingida. Para atingir a capacidade, também é preciso cumprir{" "}
               <strong>{viewing?.min_desirable_percent ?? 60}%</strong> dos critérios desejáveis.
             </p>
+            <div>
+              <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+                <ListChecks className="mr-2 h-4 w-4" /> Importar critérios do plano de ensino
+              </Button>
+            </div>
             {capsLoading ? (
               <p className="text-sm text-muted-foreground">Carregando...</p>
             ) : capabilities.length === 0 ? (
@@ -515,6 +522,18 @@ const Materias = () => {
             )}
           </DialogContent>
         </Dialog>
+
+        {viewing && (
+          <ImportTeachingPlanDialog
+            open={importOpen}
+            onOpenChange={setImportOpen}
+            capabilities={capabilities}
+            onImported={async () => {
+              await openCapabilities(viewing);
+              fetchCriteriaStatus();
+            }}
+          />
+        )}
       </main>
     </div>
   );

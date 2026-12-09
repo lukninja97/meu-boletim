@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Trash2, Upload, X } from "lucide-react";
+import ImportTeachingPlanDialog from "@/components/ImportTeachingPlanDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -378,6 +379,7 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
   const [capabilities, setCapabilities] = useState<CapabilityRow[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  const [importOpen, setImportOpen] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -462,11 +464,16 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Cada capacidade precisa de pelo menos um critério. O <strong>Crítico</strong> é
-        obrigatório; os <strong>Desejáveis</strong> contam para o mínimo configurado na
-        matéria.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          Cada capacidade precisa de pelo menos um critério. O <strong>Crítico</strong> é
+          obrigatório; os <strong>Desejáveis</strong> contam para o mínimo configurado na
+          matéria.
+        </p>
+        <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+          <Upload className="mr-2 h-4 w-4" /> Importar do plano de ensino
+        </Button>
+      </div>
 
       {CAPABILITY_KIND_ORDER.map((kind) => {
         const list = capabilities.filter((capability) => capability.kind === kind);
@@ -490,6 +497,13 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
           </section>
         );
       })}
+
+      <ImportTeachingPlanDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        capabilities={capabilities}
+        onImported={handleChanged}
+      />
     </div>
   );
 }

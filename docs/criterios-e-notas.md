@@ -139,6 +139,19 @@ Exemplos com 9 capacidades e mínimo de 60%:
 4. Com todas as capacidades criterizadas, a avaliação e a geração de notas são liberadas
    na própria aba.
 
+### Importar critérios do plano de ensino (PDF)
+
+1. Na aba **Critérios** (ou no diálogo **Capacidades** da tela **Matérias**), clique em
+   **Importar do plano de ensino**.
+2. Selecione o PDF do **Instrumento de Registro**, com a coluna de capacidades e a coluna
+   de critérios de avaliação. O arquivo é lido no navegador; nada é enviado para fora.
+3. O sistema propõe a capacidade de destino de cada bloco do PDF. Confira e ajuste no
+   seletor quando necessário, escolha **Desejável/Crítico** e desmarque o que não deve
+   entrar. O PDF não indica o tipo: todos entram como **Desejável**.
+4. **Importar critérios** adiciona os critérios às capacidades existentes, sem apagar os
+   já cadastrados. Capacidades do plano que não vieram no PDF continuam pendentes.
+5. Reimportar o mesmo PDF duplica os critérios: ajuste a seleção antes de confirmar.
+
 A coordenação pode fazer o mesmo pela tela **Matérias**, que também permite configurar o
 mínimo de desejáveis no ícone de engrenagem da matéria.
 
