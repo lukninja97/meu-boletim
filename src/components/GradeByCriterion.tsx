@@ -6,8 +6,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -242,11 +240,21 @@ const GradeByCriterion = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] w-[95vw] max-w-[95vw] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Avaliar por critério</DialogTitle>
-          <DialogDescription>
-            {subjectCode} — {subjectName}. Marque, em cada critério, os alunos que o atingiram.
-          </DialogDescription>
+        <DialogHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 text-left">
+          <DialogTitle>
+            Avaliar por critério — {subjectCode} — {subjectName}
+          </DialogTitle>
+          <div className="flex shrink-0 gap-2">
+            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+              Fechar
+            </Button>
+            {canEdit && (
+              <Button size="sm" onClick={save} disabled={saving || loading || touched.size === 0}>
+                <Save className="mr-2 h-4 w-4" />
+                {saving ? "Salvando..." : "Salvar avaliação"}
+              </Button>
+            )}
+          </div>
         </DialogHeader>
 
         {loading ? (
@@ -257,18 +265,13 @@ const GradeByCriterion = ({
           </p>
         ) : (
           <div className="min-w-0 space-y-2">
-            <p className="text-xs text-muted-foreground">
-              {canEdit
-                ? "As células ainda não avaliadas seguem o padrão (críticos marcados). Para gravar, altere o que precisar e clique em Salvar avaliação."
-                : "Somente leitura."}
-            </p>
             <Table
               className="min-w-max border-separate border-spacing-0 [&_td]:border-b [&_th]:border-b"
               containerClassName="max-h-[62vh] min-w-0 rounded-md border"
             >
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="sticky left-0 top-0 z-30 max-w-[50vw] min-w-[280px] border-r bg-background">
+                    <TableHead className="sticky left-0 top-0 z-30 max-w-[40vw] min-w-[280px] border-r bg-background">
                       Critério
                     </TableHead>
                     {canEdit && (
@@ -300,9 +303,9 @@ const GradeByCriterion = ({
                       <TableRow className="bg-muted">
                         <TableCell
                           colSpan={students.length + 1 + (canEdit ? 1 : 0)}
-                          className="sticky left-0 z-10 max-w-[50vw] border-r bg-muted py-2 text-xs font-semibold"
+                          className="sticky left-0 z-10 max-w-[40vw] border-r bg-muted py-2 text-xs font-semibold"
                         >
-                          <div className="flex max-w-[50vw] items-center gap-1 break-words">
+                          <div className="flex max-w-[40vw] items-center gap-1 break-words">
                             <Badge variant="outline" className="shrink-0">
                               {CAP_KIND_LABEL[group[0].capability_kind] ??
                                 group[0].capability_kind}
@@ -313,8 +316,8 @@ const GradeByCriterion = ({
                       </TableRow>
                       {group.map((criterion) => (
                         <TableRow key={criterion.criterion_id}>
-                          <TableCell className="sticky left-0 z-10 max-w-[50vw] min-w-[280px] border-r bg-background align-top">
-                            <div className="min-w-0 max-w-[50vw] space-y-1">
+                          <TableCell className="sticky left-0 z-10 max-w-[40vw] min-w-[280px] border-r bg-background align-top">
+                            <div className="min-w-0 max-w-[40vw] space-y-1">
                               <Badge
                                 variant={
                                   criterion.criterion_kind === "critico" ? "default" : "secondary"
@@ -384,17 +387,6 @@ const GradeByCriterion = ({
           </div>
         )}
 
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Fechar
-          </Button>
-          {canEdit && (
-            <Button onClick={save} disabled={saving || loading || touched.size === 0}>
-              <Save className="mr-2 h-4 w-4" />
-              {saving ? "Salvando..." : "Salvar avaliação"}
-            </Button>
-          )}
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
