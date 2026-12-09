@@ -271,6 +271,11 @@ const GradeByCriterion = ({
                     <TableHead className="sticky left-0 top-0 z-30 max-w-[50vw] min-w-[280px] border-r bg-background">
                       Critério
                     </TableHead>
+                    {canEdit && (
+                      <TableHead className="sticky top-0 z-20 min-w-[128px] border-r bg-background text-center">
+                        Ações
+                      </TableHead>
+                    )}
                     {students.map((student) => (
                       <TableHead
                         key={student.student_id}
@@ -287,11 +292,6 @@ const GradeByCriterion = ({
                         </div>
                       </TableHead>
                     ))}
-                    {canEdit && (
-                      <TableHead className="sticky right-0 top-0 z-30 min-w-[128px] border-l bg-background text-right">
-                        Ações
-                      </TableHead>
-                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -327,6 +327,28 @@ const GradeByCriterion = ({
                               </p>
                             </div>
                           </TableCell>
+                          {canEdit && (
+                            <TableCell className="border-r bg-background text-center">
+                              <div className="flex justify-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={() => setRow(criterion.criterion_id, true)}
+                                >
+                                  Todos
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={() => setRow(criterion.criterion_id, false)}
+                                >
+                                  Nenhum
+                                </Button>
+                              </div>
+                            </TableCell>
+                          )}
                           {students.map((student) => {
                             const key = keyOf(criterion.criterion_id, student.student_id);
                             const assessed = assessedKeys.has(key);
@@ -348,28 +370,6 @@ const GradeByCriterion = ({
                               </TableCell>
                             );
                           })}
-                          {canEdit && (
-                            <TableCell className="sticky right-0 z-10 border-l bg-background text-right">
-                              <div className="flex justify-end gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-7 px-2 text-xs"
-                                  onClick={() => setRow(criterion.criterion_id, true)}
-                                >
-                                  Todos
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-7 px-2 text-xs"
-                                  onClick={() => setRow(criterion.criterion_id, false)}
-                                >
-                                  Nenhum
-                                </Button>
-                              </div>
-                            </TableCell>
-                          )}
                         </TableRow>
                       ))}
                     </Fragment>
