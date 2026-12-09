@@ -306,6 +306,11 @@ As funções de checagem usam `public.has_role(auth.uid(), 'papel')` (`SECURITY 
   avaliação, os critérios **Críticos** já vêm marcados como atingidos; desmarque os não
   atingidos. Toda a avaliação é gravada (atingido ou não), o que distingue "sem avaliação"
   de "avaliado com zero critérios".
+- **Avaliação por critério**: o botão **Avaliar por critério** abre a matriz critério × aluno,
+  com os critérios listados em linha e os alunos em coluna. Os botões **Todos**/**Nenhum**
+  marcam a turma inteira num critério; só as células alteradas são salvas, então quem não for
+  tocado continua sem avaliação. Usa as RPCs `class_criteria_matrix` e
+  `save_class_criterion_assessments`.
 - **Regras de nota (Tabela de Níveis de Desempenho)**: a mesma aba tem **Regras de nota**.
   Cada nível (`subject_grade_levels`) define uma faixa de critérios críticos e/ou
   desejáveis e a nota. O aluno recebe o nível de maior número que casar; o botão **Usar

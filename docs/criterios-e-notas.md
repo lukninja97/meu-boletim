@@ -168,6 +168,19 @@ mínimo de desejáveis no ícone de engrenagem da matéria.
 6. A nota gerada usa o mesmo espaço da nota manual (uma nota por matéria); ao salvar
    uma avaliação ou gerar notas, ela é sobrescrita pelo cálculo dos critérios.
 
+### Avaliação por critério (professor / coordenação)
+
+Além da avaliação aluno a aluno, a aba **Critérios** tem o botão **Avaliar por critério**.
+
+1. A tela lista os **critérios** agrupados por capacidade; cada coluna é um aluno da turma.
+2. Marque, em cada critério, quais alunos o atingiram. Os botões **Todos** e **Nenhum** da
+   linha marcam a turma inteira naquele critério.
+3. Células ainda não avaliadas aparecem com o padrão (críticos marcados), mas só as
+   marcações alteradas são gravadas; quem não foi tocado continua **sem avaliação**.
+4. **Salvar avaliação** grava as marcações em `criterion_assessments` e recalcula a nota
+   dos alunos alterados.
+5. Para salvar é preciso que todas as capacidades da matéria já tenham critério.
+
 ## Banco
 
 | Item | Definido em |
@@ -177,6 +190,7 @@ mínimo de desejáveis no ícone de engrenagem da matéria.
 | Permissão do professor para cadastrar critérios | `supabase/migrations/20261207000600_professor_cadastra_criterios.sql` |
 | Tabela de Níveis de Desempenho e cálculo da nota por nível | `supabase/migrations/20261207000700_niveis_desempenho.sql` |
 | Crítico começa atingido e gravação de todos os critérios | `supabase/migrations/20261207000800_criterio_critico_padrao_atingido.sql` |
+| Avaliação por critério (matriz critério × aluno) | `supabase/migrations/20261207000900_avaliacao_por_criterio.sql` |
 
 ### Funções
 
@@ -185,6 +199,8 @@ mínimo de desejáveis no ícone de engrenagem da matéria.
 | `student_capability_status(p_class_subject_id)` | Situação de cada capacidade por aluno (críticos/desejáveis atendidos, atingida). |
 | `class_criteria_summary(p_class_subject_id)` | Uma linha por aluno com totais e nota calculada (sem gravar). |
 | `student_criteria_detail(p_class_subject_id, p_student_id)` | Critérios do aluno com o estado de atendimento, para o diálogo. |
+| `class_criteria_matrix(p_class_subject_id)` | Critérios × alunos da turma com `met` e `assessed`, para a avaliação por critério. |
+| `save_class_criterion_assessments(p_class_subject_id, p_rows)` | Grava as marcações da matriz em `criterion_assessments` e recalcula a nota dos alunos alterados. |
 | `save_criterion_assessments(p_class_subject_id, p_student_id, p_met_criterion_ids)` | Substitui a avaliação do aluno, valida a matéria e grava a nota. |
 | `generate_grades_from_criteria(p_class_subject_id)` | Recalcula e grava a nota de todos os alunos ativos; devolve alunos e média. |
 | `resolve_grade_level(subject_id, crit_met, crit_total, des_met, des_total)` | Escolhe o nível de maior número que casa com os totais de critérios. |
@@ -213,7 +229,10 @@ Em transação com `rollback` no banco de produção:
   nenhum critério → nível 1/nota 10;
 - sem tabela de níveis, a nota volta à fórmula por capacidades (100 e 0 nos mesmos casos);
 - avaliar com todos os críticos desmarcados grava as linhas com `met = false` e mantém o
-  aluno como avaliado; **Gerar notas** grava apenas alunos avaliados.
+  aluno como avaliado; **Gerar notas** grava apenas alunos avaliados;
+- avaliação por critério: matriz devolve critérios × alunos; salvar aluno1 com tudo → nota
+  100 e 18 linhas `met`; salvar aluno2 só com críticos falsos → nota 0 e 9 linhas;
+  critério de outra matéria → bloqueado.
 
 ## Próximos passos
 

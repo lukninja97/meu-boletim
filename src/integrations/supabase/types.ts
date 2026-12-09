@@ -705,9 +705,34 @@ export type Database = {
           grade: number
         }[]
       }
+      class_criteria_matrix: {
+        Args: {
+          p_class_subject_id: string
+        }
+        Returns: {
+          capability_id: string
+          capability_kind: string
+          capability_position: number
+          capability_description: string
+          criterion_id: string
+          criterion_kind: string
+          criterion_position: number
+          criterion_description: string
+          student_id: string
+          met: boolean
+          assessed: boolean
+        }[]
+      }
       generate_grades_from_criteria: {
         Args: {
           p_class_subject_id: string
+        }
+        Returns: Json
+      }
+      save_class_criterion_assessments: {
+        Args: {
+          p_class_subject_id: string
+          p_rows: Json
         }
         Returns: Json
       }

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ClipboardCheck, ListChecks, RefreshCw, Save, SlidersHorizontal, Sparkles } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, ListChecks, RefreshCw, Save, SlidersHorizontal, Sparkles, Table2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SubjectCriteriaPanel } from "@/components/CapabilityCriteria";
 import GradeRules from "@/components/GradeRules";
+import GradeByCriterion from "@/components/GradeByCriterion";
 import {
   Dialog,
   DialogContent,
@@ -95,6 +96,7 @@ const CriteriaAssessment = ({
   const [dialogStudent, setDialogStudent] = useState<SummaryRow | null>(null);
   const [criteriaOpen, setCriteriaOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [matrixOpen, setMatrixOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -243,6 +245,16 @@ const CriteriaAssessment = ({
           {canEdit && (
             <Button variant="outline" size="sm" onClick={() => setRulesOpen(true)}>
               <SlidersHorizontal className="mr-2 h-4 w-4" /> Regras de nota
+            </Button>
+          )}
+          {canEdit && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setMatrixOpen(true)}
+              disabled={!ready || loading}
+            >
+              <Table2 className="mr-2 h-4 w-4" /> Avaliar por critério
             </Button>
           )}
           {canEdit && (
@@ -422,6 +434,22 @@ const CriteriaAssessment = ({
             </DialogFooter>
           </DialogContent>
         </Dialog>
+      )}
+
+      {selected && (
+        <GradeByCriterion
+          open={matrixOpen}
+          onOpenChange={setMatrixOpen}
+          classSubjectId={selected.classSubjectId}
+          subjectCode={selected.code}
+          subjectName={selected.name}
+          students={summary}
+          canEdit={canEdit}
+          onSaved={async () => {
+            await onGradesChanged();
+            setRefreshKey((value) => value + 1);
+          }}
+        />
       )}
 
       {selected && (
