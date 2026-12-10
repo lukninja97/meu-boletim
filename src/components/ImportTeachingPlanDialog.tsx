@@ -34,18 +34,30 @@ const CAPABILITY_KIND_LABEL: Record<string, string> = {
 interface ImportTeachingPlanDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  subjectId: string;
   capabilities: CapabilityOption[];
   onImported: () => void;
 }
 
+const CREATE_NEW = "__new__";
+const CAPABILITY_KIND_ORDER = ["basica", "tecnica", "socioemocional"];
+
+/** Palpite inicial para o tipo quando a capacidade ainda não existe. */
+const guessCapabilityKind = (description: string) =>
+  /^(demonstrar|trabalhar\s+em\s+equipe)/i.test(description.trim())
+    ? "socioemocional"
+    : "tecnica";
+
 /**
  * Importa capacidades e critérios de um PDF de plano de ensino/instrumento de
  * registro. O professor revisa o vínculo de cada capacidade e o tipo dos
- * critérios antes de gravar.
+ * critérios antes de gravar; capacidades que ainda não existem podem ser
+ * criadas na matéria durante a importação.
  */
 const ImportTeachingPlanDialog = ({
   open,
   onOpenChange,
+  subjectId,
   capabilities,
   onImported,
 }: ImportTeachingPlanDialogProps) => {
@@ -54,6 +66,7 @@ const ImportTeachingPlanDialog = ({
   const [parsing, setParsing] = useState(false);
   const [parsed, setParsed] = useState<PlanCapability[] | null>(null);
   const [mapping, setMapping] = useState<string[]>([]);
+  const [capabilityKinds, setCapabilityKinds] = useState<string[]>([]);
   const [kinds, setKinds] = useState<CriterionKind[][]>([]);
   const [included, setIncluded] = useState<boolean[][]>([]);
   const [criteriaCounts, setCriteriaCounts] = useState<Record<string, number>>({});
@@ -64,6 +77,7 @@ const ImportTeachingPlanDialog = ({
     setParsing(false);
     setParsed(null);
     setMapping([]);
+    setCapabilityKinds([]);
     setKinds([]);
     setIncluded([]);
     setSaving(false);
@@ -130,11 +144,15 @@ const ImportTeachingPlanDialog = ({
       const nextMapping = capabilityList.map((capability, index) => {
         const suggested = suggestCapabilityId(capability.description, capabilities);
         if (suggested) return suggested;
+        if (!capabilities.length) return CREATE_NEW;
         return capabilities.length === capabilityList.length ? capabilities[index]?.id ?? "" : "";
       });
 
       setParsed(capabilityList);
       setMapping(nextMapping);
+      setCapabilityKinds(
+        capabilityList.map((capability) => guessCapabilityKind(capability.description))
+      );
       setKinds(
         capabilityList.map((capability) =>
           capability.criteria.map(() => "desejavel" as CriterionKind)
@@ -186,11 +204,20 @@ const ImportTeachingPlanDialog = ({
   const importCriteria = async () => {
     if (!parsed || totalSelected === 0) return;
 
-    const targetIds = Array.from(new Set(mapping.filter(Boolean)));
-    if (!targetIds.length) {
+    const existingTargetIds = Array.from(
+      new Set(mapping.filter((id) => id && id !== CREATE_NEW))
+    );
+    const willCreate = parsed.some(
+      (capability, index) =>
+        mapping[index] === CREATE_NEW &&
+        capability.criteria.some((_, criterionIndex) => included[index]?.[criterionIndex])
+    );
+
+    if (!existingTargetIds.length && !willCreate) {
       toast({
         title: "Escolha a capacidade de destino",
-        description: "Nenhuma capacidade do PDF foi vinculada a uma capacidade da matéria.",
+        description:
+          "Vincule cada bloco do PDF a uma capacidade da matéria ou escolha Criar nova capacidade.",
         variant: "destructive",
       });
       return;
@@ -198,26 +225,53 @@ const ImportTeachingPlanDialog = ({
 
     setSaving(true);
 
-    const { data: existing, error: existingError } = await supabase
-      .from("capability_criteria")
-      .select("capability_id, kind, position")
-      .in("capability_id", targetIds);
+    const { data: subjectCapabilities, error: capsError } = await supabase
+      .from("subject_capabilities")
+      .select("kind, position")
+      .eq("subject_id", subjectId);
 
-    if (existingError) {
+    if (capsError) {
       setSaving(false);
       toast({
-        title: "Erro ao consultar os critérios atuais",
-        description: existingError.message,
+        title: "Erro ao consultar as capacidades",
+        description: capsError.message,
         variant: "destructive",
       });
       return;
     }
 
+    const nextPositionByKind: Record<string, number> = {};
+    (subjectCapabilities ?? []).forEach((row) => {
+      const kind = row.kind as string;
+      nextPositionByKind[kind] = Math.max(nextPositionByKind[kind] ?? 0, row.position);
+    });
+
+    let existing: { capability_id: string; kind: string; position: number }[] = [];
+
+    if (existingTargetIds.length) {
+      const { data, error } = await supabase
+        .from("capability_criteria")
+        .select("capability_id, kind, position")
+        .in("capability_id", existingTargetIds);
+
+      if (error) {
+        setSaving(false);
+        toast({
+          title: "Erro ao consultar os critérios atuais",
+          description: error.message,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      existing = data ?? [];
+    }
+
     const maxPosition: Record<string, Record<CriterionKind, number>> = {};
-    targetIds.forEach((id) => {
+    existingTargetIds.forEach((id) => {
       maxPosition[id] = { desejavel: 0, critico: 0 };
     });
-    (existing ?? []).forEach((row) => {
+    existing.forEach((row) => {
       const kind = row.kind as CriterionKind;
       if (!maxPosition[row.capability_id]) return;
       maxPosition[row.capability_id][kind] = Math.max(
@@ -225,6 +279,64 @@ const ImportTeachingPlanDialog = ({
         row.position
       );
     });
+
+    const resolvedMapping: (string | null)[] = [];
+    let createdCount = 0;
+
+    for (let index = 0; index < parsed.length; index += 1) {
+      const capability = parsed[index];
+      const target = mapping[index];
+
+      if (!target) {
+        resolvedMapping[index] = null;
+        continue;
+      }
+
+      if (target !== CREATE_NEW) {
+        resolvedMapping[index] = target;
+        continue;
+      }
+
+      const selectedCriteria = capability.criteria.filter(
+        (_, criterionIndex) => included[index]?.[criterionIndex]
+      );
+
+      if (!selectedCriteria.length) {
+        resolvedMapping[index] = null;
+        continue;
+      }
+
+      const kind = capabilityKinds[index] ?? "tecnica";
+      const position = (nextPositionByKind[kind] ?? 0) + 1;
+      const { data, error } = await supabase
+        .from("subject_capabilities")
+        .insert({
+          subject_id: subjectId,
+          kind,
+          position,
+          description: capability.description,
+        })
+        .select("id")
+        .single();
+
+      if (error || !data) {
+        setSaving(false);
+        toast({
+          title: "Erro ao criar a capacidade",
+          description: `${error?.message ?? "Capacidade não retornada."} (${
+            createdCount === 0 ? "nenhuma capacidade" : `${createdCount} capacidade(s)`
+          } criada(s) até aqui)`,
+          variant: "destructive",
+        });
+        onImported();
+        return;
+      }
+
+      nextPositionByKind[kind] = position;
+      createdCount += 1;
+      resolvedMapping[index] = data.id;
+      maxPosition[data.id] = { desejavel: 0, critico: 0 };
+    }
 
     const rows: {
       capability_id: string;
@@ -234,7 +346,7 @@ const ImportTeachingPlanDialog = ({
     }[] = [];
 
     parsed.forEach((capability, capabilityIndex) => {
-      const targetId = mapping[capabilityIndex];
+      const targetId = resolvedMapping[capabilityIndex];
       if (!targetId) return;
 
       capability.criteria.forEach((criterion, criterionIndex) => {
@@ -275,10 +387,16 @@ const ImportTeachingPlanDialog = ({
       }
     }
 
+    const targetCount = new Set(
+      resolvedMapping.filter((id): id is string => Boolean(id))
+    ).size;
+
     setSaving(false);
     toast({
       title: "Critérios importados",
-      description: `${rows.length} critério(s) em ${targetIds.length} capacidade(s).`,
+      description: `${rows.length} critério(s) em ${targetCount} capacidade(s)${
+        createdCount > 0 ? `; ${createdCount} capacidade(s) criada(s)` : ""
+      }.`,
     });
     onImported();
     onOpenChange(false);
@@ -347,14 +465,17 @@ const ImportTeachingPlanDialog = ({
             </div>
 
             <p className="text-xs text-muted-foreground">
-              Confira a capacidade de destino de cada item. O PDF não indica quais critérios são
+              Confira a capacidade de destino de cada item. Use <strong>Criar nova capacidade</strong>{" "}
+              para as que ainda não existem na matéria. O PDF não indica quais critérios são
               Críticos: todos entram como Desejável e podem ser alterados abaixo.
             </p>
 
             <div className="max-h-[52vh] space-y-3 overflow-y-auto pr-1">
               {parsed.map((capability, capabilityIndex) => {
                 const targetId = mapping[capabilityIndex] ?? "";
-                const existingCount = targetId ? criteriaCounts[targetId] ?? 0 : 0;
+                const isNew = targetId === CREATE_NEW;
+                const existingCount =
+                  targetId && !isNew ? criteriaCounts[targetId] ?? 0 : 0;
 
                 return (
                   <div key={`${capability.number}-${capabilityIndex}`} className="rounded-md border">
@@ -363,6 +484,11 @@ const ImportTeachingPlanDialog = ({
                         <p className="text-sm font-medium">
                           #{capability.number} {capability.description}
                         </p>
+                        {isNew && (
+                          <p className="text-xs text-muted-foreground">
+                            Será criada uma nova capacidade nesta matéria.
+                          </p>
+                        )}
                         {existingCount > 0 && (
                           <p className="text-xs text-muted-foreground">
                             A capacidade escolhida já tem {existingCount} critério(s); os novos serão
@@ -370,25 +496,48 @@ const ImportTeachingPlanDialog = ({
                           </p>
                         )}
                       </div>
-                      <select
-                        className="h-8 max-w-full shrink-0 rounded-md border border-input bg-background px-2 text-xs"
-                        value={targetId}
-                        onChange={(event) =>
-                          setMapping((current) =>
-                            current.map((value, index) =>
-                              index === capabilityIndex ? event.target.value : value
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          className="h-8 max-w-full shrink-0 rounded-md border border-input bg-background px-2 text-xs"
+                          value={targetId}
+                          onChange={(event) =>
+                            setMapping((current) =>
+                              current.map((value, index) =>
+                                index === capabilityIndex ? event.target.value : value
+                              )
                             )
-                          )
-                        }
-                      >
-                        <option value="">Não importar</option>
-                        {capabilities.map((option) => (
-                          <option key={option.id} value={option.id}>
-                            #{option.position} — {option.description} (
-                            {CAPABILITY_KIND_LABEL[option.kind] ?? option.kind})
-                          </option>
-                        ))}
-                      </select>
+                          }
+                        >
+                          <option value="">Não importar</option>
+                          <option value={CREATE_NEW}>+ Criar nova capacidade</option>
+                          {capabilities.map((option) => (
+                            <option key={option.id} value={option.id}>
+                              #{option.position} — {option.description} (
+                              {CAPABILITY_KIND_LABEL[option.kind] ?? option.kind})
+                            </option>
+                          ))}
+                        </select>
+                        {isNew && (
+                          <select
+                            className="h-8 shrink-0 rounded-md border border-input bg-background px-2 text-xs"
+                            value={capabilityKinds[capabilityIndex] ?? "tecnica"}
+                            onChange={(event) =>
+                              setCapabilityKinds((current) =>
+                                current.map((value, index) =>
+                                  index === capabilityIndex ? event.target.value : value
+                                )
+                              )
+                            }
+                            aria-label="Tipo da nova capacidade"
+                          >
+                            {CAPABILITY_KIND_ORDER.map((kind) => (
+                              <option key={kind} value={kind}>
+                                {CAPABILITY_KIND_LABEL[kind] ?? kind}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
                     </div>
 
                     <div className="divide-y">

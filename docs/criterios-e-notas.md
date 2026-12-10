@@ -105,9 +105,9 @@ Exemplos com 9 capacidades e mínimo de 60%:
 
 ## Regras
 
-1. **Toda capacidade precisa de pelo menos um critério.** As capacidades importadas do
-   plano nascem sem critério e ficam pendentes até o **professor da matéria** (ou a
-   coordenação) cadastrar o primeiro.
+1. **Toda capacidade precisa de pelo menos um critério.** O professor da matéria pode
+   criar, alterar e excluir capacidades; as que vierem da importação do plano nascem sem
+   critério e ficam pendentes até o professor (ou a coordenação) cadastrar o primeiro.
 2. O banco impede excluir o **último** critério de uma capacidade
    (`capability_criteria_guard_delete`).
 3. Enquanto a matéria tiver qualquer capacidade sem critério, o trigger
@@ -117,6 +117,8 @@ Exemplos com 9 capacidades e mínimo de 60%:
    também pode cadastrar pela tela **Matérias**.
 5. A policy `Staff manage capability criteria` permite ao professor escrever apenas nos
    critérios das capacidades de matérias que ele leciona; a coordenação escreve em todas.
+   A policy `Staff manage subject capabilities` aplica a mesma regra às próprias
+   capacidades (criar, alterar tipo/descrição e excluir).
 6. Reimportar o plano de curso **preserva os critérios**: as capacidades são atualizadas
    pela chave (matéria, tipo, posição), mantendo o id.
 7. Matérias sem capacidades não são bloqueadas — não há capacidade pendente.
@@ -133,10 +135,14 @@ Exemplos com 9 capacidades e mínimo de 60%:
 1. **Turma → Critérios** e escolha a matéria.
 2. Se houver capacidade sem critério, o aviso traz o botão **Cadastrar critérios**; a
    qualquer momento use **Editar critérios**.
-3. Os critérios aparecem agrupados por capacidade (Básicas / Técnicas / Socioemocionais),
+3. No topo do diálogo, use **Adicionar capacidade** para criar uma capacidade nova
+   (escolha Básica, Técnica ou Socioemocional). Em cada capacidade, os ícones de lápis e
+   lixeira **alteram** a descrição/tipo ou **excluem** a capacidade.
+   Excluir uma capacidade remove junto os critérios e as avaliações lançadas nela.
+4. Os critérios aparecem agrupados por capacidade (Básicas / Técnicas / Socioemocionais),
    com as pendentes já abertas. Em cada uma, cadastre critérios escolhendo **Desejável**
    ou **Crítico**.
-4. Com todas as capacidades criterizadas, a avaliação e a geração de notas são liberadas
+5. Com todas as capacidades criterizadas, a avaliação e a geração de notas são liberadas
    na própria aba.
 
 ### Importar critérios do plano de ensino (PDF)
@@ -146,10 +152,13 @@ Exemplos com 9 capacidades e mínimo de 60%:
 2. Selecione o PDF do **Instrumento de Registro**, com a coluna de capacidades e a coluna
    de critérios de avaliação. O arquivo é lido no navegador; nada é enviado para fora.
 3. O sistema propõe a capacidade de destino de cada bloco do PDF. Confira e ajuste no
-   seletor quando necessário, escolha **Desejável/Crítico** e desmarque o que não deve
-   entrar. O PDF não indica o tipo: todos entram como **Desejável**.
-4. **Importar critérios** adiciona os critérios às capacidades existentes, sem apagar os
-   já cadastrados. Capacidades do plano que não vieram no PDF continuam pendentes.
+   seletor quando necessário; para capacidades que ainda não existem, escolha
+   **Criar nova capacidade** e o tipo (Básica/Técnica/Socioemocional). Escolha
+   **Desejável/Crítico** e desmarque o que não deve entrar. O PDF não indica o tipo dos
+   critérios: todos entram como **Desejável**.
+4. **Importar critérios** cria as capacidades marcadas como novas e adiciona os critérios
+   às demais, sem apagar os já cadastrados. Capacidades do plano que não vieram no PDF
+   continuam pendentes.
 5. Reimportar o mesmo PDF duplica os critérios: ajuste a seleção antes de confirmar.
 
 O PDF precisa ter **texto selecionável** (não pode ser digitalização/foto) e duas colunas:

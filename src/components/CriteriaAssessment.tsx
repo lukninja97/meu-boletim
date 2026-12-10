@@ -237,9 +237,10 @@ const CriteriaAssessment = ({
           >
             <RefreshCw className="mr-2 h-4 w-4" /> Atualizar
           </Button>
-          {canEdit && hasCapabilities && (
+          {canEdit && (
             <Button variant="outline" size="sm" onClick={() => setCriteriaOpen(true)}>
-              <ListChecks className="mr-2 h-4 w-4" /> Editar critérios
+              <ListChecks className="mr-2 h-4 w-4" />
+              {hasCapabilities ? "Editar critérios" : "Cadastrar capacidades"}
             </Button>
           )}
           {canEdit && (
@@ -267,10 +268,19 @@ const CriteriaAssessment = ({
       </div>
 
       {!hasCapabilities ? (
-        <p className="rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground">
-          Esta matéria ainda não tem capacidades/critérios. Cadastre no plano de curso e em
-          Matérias.
-        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground">
+          <span>
+            Esta matéria ainda não tem capacidades/critérios.
+            {canEdit
+              ? " Cadastre as capacidades e os critérios para liberar a avaliação."
+              : " O professor da matéria ou a coordenação precisa cadastrá-los."}
+          </span>
+          {canEdit && (
+            <Button size="sm" variant="outline" onClick={() => setCriteriaOpen(true)}>
+              <ListChecks className="mr-2 h-4 w-4" /> Cadastrar capacidades
+            </Button>
+          )}
+        </div>
       ) : meta.pending > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
           <span>

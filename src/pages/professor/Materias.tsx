@@ -527,6 +527,7 @@ const Materias = () => {
           <ImportTeachingPlanDialog
             open={importOpen}
             onOpenChange={setImportOpen}
+            subjectId={viewing.id}
             capabilities={capabilities}
             onImported={async () => {
               await openCapabilities(viewing);

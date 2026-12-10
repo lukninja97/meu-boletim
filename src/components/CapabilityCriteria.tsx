@@ -4,6 +4,7 @@ import ImportTeachingPlanDialog from "@/components/ImportTeachingPlanDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 
@@ -327,35 +328,115 @@ export function CapabilityCriteria({ capabilityId, onChanged }: CapabilityCriter
   );
 }
 
+interface CapabilitySectionProps {
+  capability: CapabilityRow;
+  count: number;
+  editing: boolean;
+  saving: boolean;
+  deleting: boolean;
+  editDescription: string;
+  editKind: string;
+  onEditDescription: (value: string) => void;
+  onEditKind: (value: string) => void;
+  onStartEdit: () => void;
+  onCancelEdit: () => void;
+  onSaveEdit: () => void;
+  onDelete: () => void;
+  onChanged: () => void;
+}
+
 const CapabilitySection = ({
   capability,
   count,
+  editing,
+  saving,
+  deleting,
+  editDescription,
+  editKind,
+  onEditDescription,
+  onEditKind,
+  onStartEdit,
+  onCancelEdit,
+  onSaveEdit,
+  onDelete,
   onChanged,
-}: {
-  capability: CapabilityRow;
-  count: number;
-  onChanged: () => void;
-}) => {
+}: CapabilitySectionProps) => {
   const [open, setOpen] = useState(count === 0);
+
+  if (editing) {
+    return (
+      <div className="space-y-2 rounded-md border bg-muted/20 p-2">
+        <select
+          className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+          value={editKind}
+          onChange={(event) => onEditKind(event.target.value)}
+          aria-label="Tipo da capacidade"
+        >
+          {CAPABILITY_KIND_ORDER.map((kind) => (
+            <option key={kind} value={kind}>
+              {CAPABILITY_KIND_LABEL[kind] ?? kind}
+            </option>
+          ))}
+        </select>
+        <Textarea
+          rows={3}
+          value={editDescription}
+          onChange={(event) => onEditDescription(event.target.value)}
+          placeholder="Descrição da capacidade"
+        />
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={onCancelEdit}>
+            Cancelar
+          </Button>
+          <Button size="sm" onClick={onSaveEdit} disabled={saving || !editDescription.trim()}>
+            {saving ? "Salvando..." : "Salvar capacidade"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-md border">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-start justify-between gap-2 p-2 text-left"
-      >
-        <span className="text-sm">
-          <span className="mr-2 text-xs text-muted-foreground">#{capability.position}</span>
-          {capability.description}
-        </span>
-        <Badge
-          variant={count === 0 ? "destructive" : "secondary"}
-          className="shrink-0 whitespace-nowrap"
+      <div className="flex items-start justify-between gap-2 p-2">
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          className="min-w-0 flex-1 text-left"
         >
-          {count === 0 ? "Sem critério" : `${count} ${count === 1 ? "critério" : "critérios"}`}
-        </Badge>
-      </button>
+          <span className="text-sm">
+            <span className="mr-2 text-xs text-muted-foreground">#{capability.position}</span>
+            {capability.description}
+          </span>
+        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Badge
+            variant={count === 0 ? "destructive" : "secondary"}
+            className="whitespace-nowrap"
+          >
+            {count === 0 ? "Sem critério" : `${count} ${count === 1 ? "critério" : "critérios"}`}
+          </Badge>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            title="Editar capacidade"
+            onClick={onStartEdit}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-destructive"
+            title="Excluir capacidade"
+            onClick={onDelete}
+            disabled={deleting}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
       {open && (
         <div className="px-2 pb-2">
           <CapabilityCriteria capabilityId={capability.id} onChanged={onChanged} />
@@ -380,6 +461,14 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [importOpen, setImportOpen] = useState(false);
+  const [newKind, setNewKind] = useState("tecnica");
+  const [newDescription, setNewDescription] = useState("");
+  const [savingNew, setSavingNew] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDescription, setEditDescription] = useState("");
+  const [editKind, setEditKind] = useState("tecnica");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -440,6 +529,8 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
   useEffect(() => {
     setCapabilities([]);
     setCounts({});
+    setEditingId(null);
+    setNewDescription("");
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subjectId]);
@@ -449,17 +540,102 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
     onChanged?.();
   };
 
+  const nextCapabilityPosition = (kind: string) =>
+    capabilities
+      .filter((capability) => capability.kind === kind)
+      .reduce((max, capability) => Math.max(max, capability.position), 0) + 1;
+
+  const addCapability = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const text = newDescription.trim();
+    if (!text) return;
+
+    setSavingNew(true);
+    const { error } = await supabase.from("subject_capabilities").insert({
+      subject_id: subjectId,
+      kind: newKind,
+      position: nextCapabilityPosition(newKind),
+      description: text,
+    });
+    setSavingNew(false);
+
+    if (error) {
+      toast({
+        title: "Erro ao adicionar capacidade",
+        description: error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setNewDescription("");
+    handleChanged();
+  };
+
+  const startEditCapability = (capability: CapabilityRow) => {
+    setEditingId(capability.id);
+    setEditDescription(capability.description);
+    setEditKind(capability.kind);
+  };
+
+  const saveCapability = async (capability: CapabilityRow) => {
+    const text = editDescription.trim();
+    if (!text) return;
+
+    const kindChanged = editKind !== capability.kind;
+    const position = kindChanged ? nextCapabilityPosition(editKind) : capability.position;
+
+    setSavingEdit(true);
+    const { error } = await supabase
+      .from("subject_capabilities")
+      .update({ description: text, kind: editKind, position })
+      .eq("id", capability.id);
+    setSavingEdit(false);
+
+    if (error) {
+      toast({
+        title: "Erro ao salvar capacidade",
+        description: error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setEditingId(null);
+    handleChanged();
+  };
+
+  const removeCapability = async (capability: CapabilityRow) => {
+    const count = counts[capability.id] ?? 0;
+    const detail =
+      count > 0
+        ? ` Os ${count} critério(s) e as avaliações já lançadas nela também serão removidos.`
+        : "";
+
+    if (!confirm(`Excluir a capacidade "${capability.description}"?${detail}`)) return;
+
+    setDeletingId(capability.id);
+    const { error } = await supabase
+      .from("subject_capabilities")
+      .delete()
+      .eq("id", capability.id);
+    setDeletingId(null);
+
+    if (error) {
+      toast({
+        title: "Erro ao excluir capacidade",
+        description: error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (editingId === capability.id) setEditingId(null);
+    handleChanged();
+  };
+
   if (loading) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Carregando...</p>;
-  }
-
-  if (!capabilities.length) {
-    return (
-      <p className="rounded-md border border-dashed py-8 text-center text-sm text-muted-foreground">
-        Esta matéria ainda não tem capacidades importadas do plano de curso. A coordenação
-        precisa importar o plano antes de cadastrar critérios.
-      </p>
-    );
   }
 
   return (
@@ -474,6 +650,41 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
           <Upload className="mr-2 h-4 w-4" /> Importar do plano de ensino
         </Button>
       </div>
+
+      <form onSubmit={addCapability} className="space-y-2 rounded-md border border-dashed p-3">
+        <p className="text-sm font-medium">Adicionar capacidade</p>
+        <div className="flex flex-wrap items-start gap-2">
+          <select
+            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+            value={newKind}
+            onChange={(event) => setNewKind(event.target.value)}
+            aria-label="Tipo da nova capacidade"
+          >
+            {CAPABILITY_KIND_ORDER.map((kind) => (
+              <option key={kind} value={kind}>
+                {CAPABILITY_KIND_LABEL[kind] ?? kind}
+              </option>
+            ))}
+          </select>
+          <Textarea
+            rows={2}
+            className="min-w-[240px] flex-1"
+            placeholder="Descreva a capacidade..."
+            value={newDescription}
+            onChange={(event) => setNewDescription(event.target.value)}
+          />
+          <Button type="submit" size="sm" disabled={savingNew || !newDescription.trim()}>
+            <Plus className="mr-1 h-4 w-4" />
+            {savingNew ? "Adicionando..." : "Adicionar"}
+          </Button>
+        </div>
+      </form>
+
+      {!capabilities.length && (
+        <p className="rounded-md border border-dashed py-6 text-center text-sm text-muted-foreground">
+          Nenhuma capacidade cadastrada nesta matéria. Cadastre a primeira acima.
+        </p>
+      )}
 
       {CAPABILITY_KIND_ORDER.map((kind) => {
         const list = capabilities.filter((capability) => capability.kind === kind);
@@ -490,6 +701,17 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
                   key={capability.id}
                   capability={capability}
                   count={counts[capability.id] ?? 0}
+                  editing={editingId === capability.id}
+                  saving={savingEdit}
+                  deleting={deletingId === capability.id}
+                  editDescription={editDescription}
+                  editKind={editKind}
+                  onEditDescription={setEditDescription}
+                  onEditKind={setEditKind}
+                  onStartEdit={() => startEditCapability(capability)}
+                  onCancelEdit={() => setEditingId(null)}
+                  onSaveEdit={() => saveCapability(capability)}
+                  onDelete={() => removeCapability(capability)}
                   onChanged={handleChanged}
                 />
               ))}
@@ -501,6 +723,7 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
       <ImportTeachingPlanDialog
         open={importOpen}
         onOpenChange={setImportOpen}
+        subjectId={subjectId}
         capabilities={capabilities}
         onImported={handleChanged}
       />
