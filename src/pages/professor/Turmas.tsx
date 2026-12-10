@@ -63,6 +63,7 @@ const Turmas = () => {
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseSubjects, setCourseSubjects] = useState<CourseSubject[]>([]);
   const [allStudents, setAllStudents] = useState<Student[]>([]);
+  const [allEnrollments, setAllEnrollments] = useState<{ student_id: string; class_id: string }[]>([]);
   const [newStudents, setNewStudents] = useState<string[]>([]);
   const [studentSearch, setStudentSearch] = useState("");
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -109,12 +110,13 @@ const Turmas = () => {
     } else {
       setClasses((data as Class[]) || []);
     }
-    const [{ data: subs }, { data: cs }, { data: crs }, { data: crsSubs }, { data: roles }] = await Promise.all([
+    const [{ data: subs }, { data: cs }, { data: crs }, { data: crsSubs }, { data: roles }, { data: enrolls }] = await Promise.all([
       supabase.from("subjects").select("id, name, code").order("name"),
       supabase.from("class_subjects").select("id, class_id, subject_id, semester_number, teacher_id"),
       supabase.from("courses").select("id, name, code, total_semesters").order("name"),
       supabase.from("course_subjects").select("course_id, semester_number, subject_id, workload_hours"),
       supabase.from("user_roles").select("user_id").eq("role", "aluno"),
+      supabase.from("enrollments").select("student_id, class_id"),
     ]);
     const { data: { user: cu } } = await supabase.auth.getUser();
     setMe(cu?.id ?? "");
@@ -133,6 +135,7 @@ const Turmas = () => {
     }
     setCourses(crs || []);
     setCourseSubjects(crsSubs || []);
+    setAllEnrollments(enrolls || []);
     const ids = (roles || []).map((x) => x.user_id);
     if (ids.length) {
       const { data: profs } = await supabase.from("profiles").select("id, full_name").in("id", ids).order("full_name");
@@ -232,15 +235,37 @@ const Turmas = () => {
   };
 
   const selectedCourse = courses.find((c) => c.id === formData.course_id);
+
+  // Alunos já matriculados em outra turma do mesmo curso não entram na lista de
+  // seleção, para não duplicar o vínculo do aluno no curso.
+  const studentsInOtherClassesOfCourse = (courseId: string, exceptClassId?: string) => {
+    const classIds = new Set(
+      classes
+        .filter((c) => c.course_id === courseId && c.id !== exceptClassId)
+        .map((c) => c.id)
+    );
+    const ids = new Set<string>();
+    allEnrollments.forEach((enrollment) => {
+      if (classIds.has(enrollment.class_id)) ids.add(enrollment.student_id);
+    });
+    return ids;
+  };
+
   const pickCourse = (courseId: string, semester: number) => {
     setFormData((f) => ({ ...f, course_id: courseId, semester }));
     const ids = courseSubjects.filter((cs) => cs.course_id === courseId && cs.semester_number === semester).map((cs) => cs.subject_id);
     setSelectedSubjects(ids);
     setSubjectTeachers(Object.fromEntries(ids.map((id) => [id, meIsProfessor ? me : ""])));
+    const blocked = studentsInOtherClassesOfCourse(courseId);
+    setNewStudents((current) => current.filter((sid) => !blocked.has(sid)));
   };
-  const filteredStudents = allStudents.filter((st) =>
-    st.full_name.toLowerCase().includes(studentSearch.toLowerCase())
-  );
+  const blockedForNewClass = formData.course_id
+    ? studentsInOtherClassesOfCourse(formData.course_id)
+    : new Set<string>();
+  const filteredStudents = allStudents
+    .filter((st) => !blockedForNewClass.has(st.id))
+    .filter((st) => st.full_name.toLowerCase().includes(studentSearch.toLowerCase()))
+    .sort((a, b) => a.full_name.localeCompare(b.full_name, "pt-BR"));
 
   const openSubjects = (c: Class) => {
     setSubjectsClass(c);
@@ -470,7 +495,8 @@ const Turmas = () => {
     const { data: allStudents, error: studentsError } = await supabase
       .from("profiles")
       .select("id, full_name")
-      .in("id", alunoIds);
+      .in("id", alunoIds)
+      .order("full_name");
 
     if (studentsError) {
       toast({
@@ -481,11 +507,38 @@ const Turmas = () => {
       return;
     }
 
-    // Filtrar alunos que não estão matriculados
-    const enrolledIds = enrollments?.map(e => e.student_id) || [];
-    const available = (allStudents || []).filter(
-      student => !enrolledIds.includes(student.id)
-    );
+    // Alunos já vinculados a outra turma do mesmo curso não aparecem na lista.
+    const courseId = classes.find((c) => c.id === classId)?.course_id;
+    let enrolledElsewhere = new Set<string>();
+    if (courseId) {
+      const otherClassIds = classes
+        .filter((c) => c.course_id === courseId && c.id !== classId)
+        .map((c) => c.id);
+
+      if (otherClassIds.length) {
+        const { data: otherEnrollments, error: otherError } = await supabase
+          .from("enrollments")
+          .select("student_id")
+          .in("class_id", otherClassIds);
+
+        if (otherError) {
+          toast({
+            title: "Erro ao carregar alunos de outras turmas",
+            description: otherError.message,
+            variant: "destructive",
+          });
+          return;
+        }
+
+        enrolledElsewhere = new Set((otherEnrollments || []).map((row) => row.student_id));
+      }
+    }
+
+    // Filtrar alunos que não estão matriculados nesta turma nem em outra do curso
+    const enrolledIds = new Set(enrollments?.map((e) => e.student_id) ?? []);
+    const available = (allStudents || [])
+      .filter((student) => !enrolledIds.has(student.id) && !enrolledElsewhere.has(student.id))
+      .sort((a, b) => a.full_name.localeCompare(b.full_name, "pt-BR"));
 
     setAvailableStudents(available);
   };
