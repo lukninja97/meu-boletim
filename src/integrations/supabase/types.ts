@@ -700,6 +700,10 @@ export type Database = {
           capabilities_attained: number
           criteria_total: number
           criteria_met: number
+          critical_total: number
+          critical_met: number
+          desirable_total: number
+          desirable_met: number
           assessed: boolean
           performance_level: number | null
           grade: number

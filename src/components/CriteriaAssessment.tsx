@@ -28,6 +28,10 @@ interface SummaryRow {
   capabilities_attained: number;
   criteria_total: number;
   criteria_met: number;
+  critical_total: number;
+  critical_met: number;
+  desirable_total: number;
+  desirable_met: number;
   assessed: boolean;
   performance_level: number | null;
   grade: number | null;
@@ -76,6 +80,8 @@ const CAP_KIND_LABEL: Record<string, string> = {
 
 const gradeClass = (grade: number) =>
   grade >= 50 ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800";
+
+const PASSING_GRADE = 50;
 
 interface CriteriaAssessmentProps {
   subjects: SubjectProgress[];
@@ -314,7 +320,8 @@ const CriteriaAssessment = ({
                 <TableHead className="w-12 text-center">Nº</TableHead>
                 <TableHead>Aluno</TableHead>
                 <TableHead className="text-center">Capacidades</TableHead>
-                <TableHead className="text-center">Critérios</TableHead>
+                <TableHead className="text-center">Críticos</TableHead>
+                <TableHead className="text-center">Desejáveis</TableHead>
                 <TableHead className="text-center">Nível</TableHead>
                 <TableHead className="text-center">Nota</TableHead>
                 <TableHead>Situação</TableHead>
@@ -335,7 +342,10 @@ const CriteriaAssessment = ({
                       {student.capabilities_attained}/{student.capabilities_total}
                     </TableCell>
                     <TableCell className="text-center">
-                      {student.criteria_met}/{student.criteria_total}
+                      {student.critical_met}/{student.critical_total}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      {student.desirable_met}/{student.desirable_total}
                     </TableCell>
                     <TableCell className="text-center">
                       {student.performance_level === null ? (
@@ -358,13 +368,12 @@ const CriteriaAssessment = ({
                       )}
                     </TableCell>
                     <TableCell>
-                      {evaluated ? (
-                        <Badge
-                          variant="secondary"
-                          className={grade !== null ? gradeClass(grade) : undefined}
-                        >
-                          Avaliado
+                      {evaluated && grade !== null ? (
+                        <Badge variant="secondary" className={gradeClass(grade)}>
+                          {grade >= PASSING_GRADE ? "Aprovado" : "Desaprovado"}
                         </Badge>
+                      ) : evaluated ? (
+                        <Badge variant="outline">Sem nota</Badge>
                       ) : (
                         <Badge variant="outline">Sem avaliação</Badge>
                       )}
@@ -390,7 +399,7 @@ const CriteriaAssessment = ({
               })}
               {summary.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={9} className="text-center text-sm text-muted-foreground">
                     Nenhum aluno ativo nesta turma.
                   </TableCell>
                 </TableRow>
