@@ -141,8 +141,12 @@ Exemplos com 9 capacidades e mínimo de 60%:
    Excluir uma capacidade remove junto os critérios e as avaliações lançadas nela.
 4. Os critérios aparecem agrupados por capacidade (Básicas / Técnicas / Socioemocionais),
    com as pendentes já abertas. Em cada uma, cadastre critérios escolhendo **Desejável**
-   ou **Crítico**.
-5. Com todas as capacidades criterizadas, a avaliação e a geração de notas são liberadas
+   ou **Crítico**; todo critério novo já vem como **Crítico** e você muda para Desejável
+   quando for o caso.
+5. As alterações do diálogo ficam em memória e são gravadas de uma vez ao **Fechar** o
+   quadro (X, clique fora, Esc ou botão Fechar), sem recarregar a tela durante a edição.
+   Se a gravação falhar, o diálogo continua aberto e mostra o erro.
+6. Com todas as capacidades criterizadas, a avaliação e a geração de notas são liberadas
    na própria aba.
 
 ### Importar critérios do plano de ensino (PDF)
@@ -222,6 +226,7 @@ Além da avaliação aluno a aluno, a aba **Critérios** tem o botão **Avaliar 
 | Crítico começa atingido e gravação de todos os critérios | `supabase/migrations/20261207000800_criterio_critico_padrao_atingido.sql` |
 | Avaliação por critério (matriz critério × aluno) | `supabase/migrations/20261207000900_avaliacao_por_criterio.sql` |
 | Críticos padrão gravados na matriz e recálculo das notas | `supabase/migrations/20261211000000_criticos_padrao_na_avaliacao.sql` |
+| Gravação do quadro de critérios em lote (ao fechar o modal) | `supabase/migrations/20261211000200_salvar_criterios_em_lote.sql` |
 
 ### Funções
 
@@ -233,6 +238,7 @@ Além da avaliação aluno a aluno, a aba **Critérios** tem o botão **Avaliar 
 | `class_criteria_matrix(p_class_subject_id)` | Critérios × alunos da turma com `met` e `assessed`, para a avaliação por critério. |
 | `save_class_criterion_assessments(p_class_subject_id, p_rows)` | Grava as marcações da matriz em `criterion_assessments` e recalcula a nota dos alunos alterados. |
 | `save_criterion_assessments(p_class_subject_id, p_student_id, p_met_criterion_ids)` | Substitui a avaliação do aluno, valida a matéria e grava a nota. |
+| `save_subject_criteria(p_subject_id, ...)` | Grava em lote o rascunho do quadro de critérios (capacidades/critérios novos, alterados e removidos). |
 | `generate_grades_from_criteria(p_class_subject_id)` | Recalcula e grava a nota de todos os alunos ativos; devolve alunos e média. |
 | `resolve_grade_level(subject_id, crit_met, crit_total, des_met, des_total)` | Escolhe o nível de maior número que casa com os totais de critérios. |
 | `student_grade_result(class_subject_id, student_id)` | Totais do aluno, nível e nota (tabela de níveis ou fórmula alternativa). |

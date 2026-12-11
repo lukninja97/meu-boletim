@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ClipboardCheck, ListChecks, RefreshCw, Save, SlidersHorizontal, Sparkles, Table2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { SubjectCriteriaPanel } from "@/components/CapabilityCriteria";
+import { SubjectCriteriaPanel, type SubjectCriteriaPanelHandle } from "@/components/CapabilityCriteria";
 import GradeRules from "@/components/GradeRules";
 import GradeByCriterion from "@/components/GradeByCriterion";
 import {
@@ -104,6 +104,8 @@ const CriteriaAssessment = ({
   const [rulesOpen, setRulesOpen] = useState(false);
   const [matrixOpen, setMatrixOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const criteriaPanelRef = useRef<SubjectCriteriaPanelHandle>(null);
+  const [criteriaSaving, setCriteriaSaving] = useState(false);
 
   useEffect(() => {
     if (!subjects.length) {
@@ -205,6 +207,15 @@ const CriteriaAssessment = ({
       }.`,
     });
     await onGradesChanged();
+  };
+
+  const closeCriteria = async () => {
+    if (criteriaSaving) return;
+    setCriteriaSaving(true);
+    const saved = await criteriaPanelRef.current?.save();
+    setCriteriaSaving(false);
+    if (saved === false) return;
+    setCriteriaOpen(false);
   };
 
   if (!subjects.length) {
@@ -410,7 +421,16 @@ const CriteriaAssessment = ({
       )}
 
       {selected && (
-        <Dialog open={criteriaOpen} onOpenChange={setCriteriaOpen}>
+        <Dialog
+          open={criteriaOpen}
+          onOpenChange={(open) => {
+            if (open) {
+              setCriteriaOpen(true);
+            } else {
+              void closeCriteria();
+            }
+          }}
+        >
           <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Critérios da matéria</DialogTitle>
@@ -420,12 +440,17 @@ const CriteriaAssessment = ({
               </DialogDescription>
             </DialogHeader>
             <SubjectCriteriaPanel
+              ref={criteriaPanelRef}
               subjectId={selected.subjectId}
               onChanged={() => setRefreshKey((value) => value + 1)}
             />
             <DialogFooter>
-              <Button variant="ghost" onClick={() => setCriteriaOpen(false)}>
-                Fechar
+              <Button
+                variant="ghost"
+                onClick={() => void closeCriteria()}
+                disabled={criteriaSaving}
+              >
+                {criteriaSaving ? "Salvando..." : "Fechar"}
               </Button>
             </DialogFooter>
           </DialogContent>

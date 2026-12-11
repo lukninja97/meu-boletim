@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import ImportTeachingPlanDialog from "@/components/ImportTeachingPlanDialog";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,10 @@ export const CRITERION_LABEL: Record<CriterionKind, string> = {
 
 const KIND_ORDER: CriterionKind[] = ["desejavel", "critico"];
 
+// Todo critério novo nasce como Crítico; o professor muda para Desejável se
+// quiser (o Crítico é o obrigatório para a capacidade ser atingida).
+const DEFAULT_CRITERION_KIND: CriterionKind = "critico";
+
 const sortCriteria = (list: Criterion[]) =>
   [...list].sort(
     (a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.position - b.position
@@ -37,6 +41,13 @@ interface CapabilityCriteriaProps {
   capabilityId: string;
   /** Avisa a tela para atualizar os contadores de pendência. */
   onChanged?: () => void;
+  /**
+   * Modo controlado (rascunho): recebe a lista em memória e devolve as edições
+   * via `onChange`, sem gravar no banco. Usado no modal de critérios, que salva
+   * tudo de uma vez ao fechar.
+   */
+  criteria?: Criterion[];
+  onChange?: (next: Criterion[]) => void;
 }
 
 const CAPABILITY_KIND_LABEL: Record<string, string> = {
@@ -58,15 +69,23 @@ interface CapabilityRow {
  * Critérios de uma capacidade. Cada critério é Desejável ou Crítico; o Crítico
  * é obrigatório para a capacidade ser atingida.
  */
-export function CapabilityCriteria({ capabilityId, onChanged }: CapabilityCriteriaProps) {
-  const [criteria, setCriteria] = useState<Criterion[]>([]);
-  const [loading, setLoading] = useState(true);
+export function CapabilityCriteria({
+  capabilityId,
+  onChanged,
+  criteria: controlledCriteria,
+  onChange,
+}: CapabilityCriteriaProps) {
+  const isControlled = controlledCriteria !== undefined && onChange !== undefined;
+  const [loadedCriteria, setLoadedCriteria] = useState<Criterion[]>([]);
+  const [loading, setLoading] = useState(!isControlled);
   const [saving, setSaving] = useState(false);
   const [description, setDescription] = useState("");
-  const [kind, setKind] = useState<CriterionKind>("desejavel");
+  const [kind, setKind] = useState<CriterionKind>(DEFAULT_CRITERION_KIND);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDescription, setEditDescription] = useState("");
-  const [editKind, setEditKind] = useState<CriterionKind>("desejavel");
+  const [editKind, setEditKind] = useState<CriterionKind>(DEFAULT_CRITERION_KIND);
+
+  const criteria = controlledCriteria ?? loadedCriteria;
 
   const load = async () => {
     const { data, error } = await supabase
@@ -82,23 +101,26 @@ export function CapabilityCriteria({ capabilityId, onChanged }: CapabilityCriter
         description: error.message,
         variant: "destructive",
       });
-      setCriteria([]);
+      setLoadedCriteria([]);
     } else {
-      setCriteria(sortCriteria((data as Criterion[] | null) || []));
+      setLoadedCriteria(sortCriteria((data as Criterion[] | null) || []));
     }
     setLoading(false);
   };
 
   useEffect(() => {
-    setLoading(true);
     setEditingId(null);
     setDescription("");
-    setKind("desejavel");
-    load();
+    setKind(DEFAULT_CRITERION_KIND);
+    if (!isControlled) {
+      setLoading(true);
+      load();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [capabilityId]);
 
   const notify = () => {
+    if (isControlled) return;
     load();
     onChanged?.();
   };
@@ -107,6 +129,21 @@ export function CapabilityCriteria({ capabilityId, onChanged }: CapabilityCriter
     event.preventDefault();
     const text = description.trim();
     if (!text) return;
+
+    if (isControlled) {
+      onChange?.([
+        ...criteria,
+        {
+          id: crypto.randomUUID(),
+          capability_id: capabilityId,
+          kind,
+          position: nextPosition(criteria, kind),
+          description: text,
+        },
+      ]);
+      setDescription("");
+      return;
+    }
 
     setSaving(true);
     const { error } = await supabase.from("capability_criteria").insert({
@@ -143,6 +180,18 @@ export function CapabilityCriteria({ capabilityId, onChanged }: CapabilityCriter
     const changedKind = editKind !== criterion.kind;
     const position = changedKind ? nextPosition(criteria, editKind) : criterion.position;
 
+    if (isControlled) {
+      onChange?.(
+        criteria.map((item) =>
+          item.id === criterion.id
+            ? { ...item, description: text, kind: editKind, position }
+            : item
+        )
+      );
+      setEditingId(null);
+      return;
+    }
+
     setSaving(true);
     const { error } = await supabase
       .from("capability_criteria")
@@ -174,6 +223,11 @@ export function CapabilityCriteria({ capabilityId, onChanged }: CapabilityCriter
       return;
     }
     if (!confirm("Excluir este critério?")) return;
+
+    if (isControlled) {
+      onChange?.(criteria.filter((item) => item.id !== criterion.id));
+      return;
+    }
 
     const { error } = await supabase.from("capability_criteria").delete().eq("id", criterion.id);
     if (error) {
@@ -213,7 +267,7 @@ export function CapabilityCriteria({ capabilityId, onChanged }: CapabilityCriter
 
       {criteria.length > 0 && (
         <ul className="space-y-1">
-          {criteria.map((criterion) => (
+          {sortCriteria(criteria).map((criterion) => (
             <li key={criterion.id} className="flex items-start gap-2 text-sm">
               {editingId === criterion.id ? (
                 <>
@@ -330,7 +384,7 @@ export function CapabilityCriteria({ capabilityId, onChanged }: CapabilityCriter
 
 interface CapabilitySectionProps {
   capability: CapabilityRow;
-  count: number;
+  criteria: Criterion[];
   editing: boolean;
   saving: boolean;
   deleting: boolean;
@@ -342,12 +396,12 @@ interface CapabilitySectionProps {
   onCancelEdit: () => void;
   onSaveEdit: () => void;
   onDelete: () => void;
-  onChanged: () => void;
+  onCriteriaChange: (next: Criterion[]) => void;
 }
 
 const CapabilitySection = ({
   capability,
-  count,
+  criteria,
   editing,
   saving,
   deleting,
@@ -359,9 +413,9 @@ const CapabilitySection = ({
   onCancelEdit,
   onSaveEdit,
   onDelete,
-  onChanged,
+  onCriteriaChange,
 }: CapabilitySectionProps) => {
-  const [open, setOpen] = useState(count === 0);
+  const [open, setOpen] = useState(criteria.length === 0);
 
   if (editing) {
     return (
@@ -411,10 +465,12 @@ const CapabilitySection = ({
         </button>
         <div className="flex shrink-0 items-center gap-1">
           <Badge
-            variant={count === 0 ? "destructive" : "secondary"}
+            variant={criteria.length === 0 ? "destructive" : "secondary"}
             className="whitespace-nowrap"
           >
-            {count === 0 ? "Sem critério" : `${count} ${count === 1 ? "critério" : "critérios"}`}
+            {criteria.length === 0
+              ? "Sem critério"
+              : `${criteria.length} ${criteria.length === 1 ? "critério" : "critérios"}`}
           </Badge>
           <Button
             variant="ghost"
@@ -439,7 +495,11 @@ const CapabilitySection = ({
       </div>
       {open && (
         <div className="px-2 pb-2">
-          <CapabilityCriteria capabilityId={capability.id} onChanged={onChanged} />
+          <CapabilityCriteria
+            capabilityId={capability.id}
+            criteria={criteria}
+            onChange={onCriteriaChange}
+          />
         </div>
       )}
     </div>
@@ -452,124 +512,133 @@ interface SubjectCriteriaPanelProps {
   onChanged?: () => void;
 }
 
+export interface SubjectCriteriaPanelHandle {
+  /** Grava o rascunho no banco; devolve false se houve erro. */
+  save: () => Promise<boolean>;
+}
+
+type CriteriaByCapability = Record<string, Criterion[]>;
+
 /**
  * Todos os critérios de uma matéria, agrupados por tipo de capacidade.
- * Usado pelo professor na aba Critérios da turma (e reaproveitável em outras telas).
+ * As edições ficam em memória; o modal grava tudo de uma vez ao fechar,
+ * sem recarregar a tela no meio da edição.
  */
-export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPanelProps) {
-  const [capabilities, setCapabilities] = useState<CapabilityRow[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const [loading, setLoading] = useState(true);
-  const [importOpen, setImportOpen] = useState(false);
-  const [newKind, setNewKind] = useState("tecnica");
-  const [newDescription, setNewDescription] = useState("");
-  const [savingNew, setSavingNew] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editDescription, setEditDescription] = useState("");
-  const [editKind, setEditKind] = useState("tecnica");
-  const [savingEdit, setSavingEdit] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+export const SubjectCriteriaPanel = forwardRef<SubjectCriteriaPanelHandle, SubjectCriteriaPanelProps>(
+  function SubjectCriteriaPanel({ subjectId, onChanged }, ref) {
+    const [capabilities, setCapabilities] = useState<CapabilityRow[]>([]);
+    const [criteriaByCapability, setCriteriaByCapability] = useState<CriteriaByCapability>({});
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
+    const [newKind, setNewKind] = useState("tecnica");
+    const [newDescription, setNewDescription] = useState("");
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const [editDescription, setEditDescription] = useState("");
+    const [editKind, setEditKind] = useState("tecnica");
 
-  const load = async () => {
-    setLoading(true);
-    const { data, error } = await supabase
-      .from("subject_capabilities")
-      .select("id, kind, position, description")
-      .eq("subject_id", subjectId)
-      .order("kind")
-      .order("position");
+    const loadedRef = useRef<{
+      capabilities: Map<string, CapabilityRow>;
+      criteria: Map<string, Criterion>;
+    }>({ capabilities: new Map(), criteria: new Map() });
 
-    if (error) {
-      toast({
-        title: "Erro ao carregar as capacidades",
-        description: error.message,
-        variant: "destructive",
+    const load = async () => {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from("subject_capabilities")
+        .select("id, kind, position, description")
+        .eq("subject_id", subjectId)
+        .order("kind")
+        .order("position");
+
+      if (error) {
+        toast({
+          title: "Erro ao carregar as capacidades",
+          description: error.message,
+          variant: "destructive",
+        });
+        setCapabilities([]);
+        setCriteriaByCapability({});
+        loadedRef.current = { capabilities: new Map(), criteria: new Map() };
+        setLoading(false);
+        return;
+      }
+
+      const list = (data as CapabilityRow[] | null) || [];
+      let criteriaRows: Criterion[] = [];
+
+      if (list.length) {
+        const { data: criteriaData, error: criteriaError } = await supabase
+          .from("capability_criteria")
+          .select("id, capability_id, kind, position, description")
+          .in(
+            "capability_id",
+            list.map((capability) => capability.id)
+          )
+          .order("kind")
+          .order("position");
+
+        if (criteriaError) {
+          toast({
+            title: "Erro ao carregar os critérios",
+            description: criteriaError.message,
+            variant: "destructive",
+          });
+        } else {
+          criteriaRows = (criteriaData as Criterion[] | null) || [];
+        }
+      }
+
+      const grouped: CriteriaByCapability = {};
+      list.forEach((capability) => {
+        grouped[capability.id] = [];
       });
+      criteriaRows.forEach((criterion) => {
+        if (!grouped[criterion.capability_id]) grouped[criterion.capability_id] = [];
+        grouped[criterion.capability_id].push(criterion);
+      });
+      Object.keys(grouped).forEach((id) => {
+        grouped[id] = sortCriteria(grouped[id]);
+      });
+
+      setCapabilities(list);
+      setCriteriaByCapability(grouped);
+      loadedRef.current = {
+        capabilities: new Map(list.map((capability) => [capability.id, { ...capability }])),
+        criteria: new Map(criteriaRows.map((criterion) => [criterion.id, { ...criterion }])),
+      };
+      setLoading(false);
+    };
+
+    useEffect(() => {
       setCapabilities([]);
-      setCounts({});
-      setLoading(false);
-      return;
-    }
-
-    const list = (data as CapabilityRow[] | null) || [];
-    setCapabilities(list);
-
-    if (!list.length) {
-      setCounts({});
-      setLoading(false);
-      return;
-    }
-
-    const { data: criteria, error: criteriaError } = await supabase
-      .from("capability_criteria")
-      .select("capability_id")
-      .in(
-        "capability_id",
-        list.map((capability) => capability.id)
-      );
-
-    if (criteriaError) {
-      toast({
-        title: "Erro ao carregar os critérios",
-        description: criteriaError.message,
-        variant: "destructive",
-      });
-      setCounts({});
-    } else {
-      const next: Record<string, number> = {};
-      (criteria ?? []).forEach((row) => {
-        next[row.capability_id] = (next[row.capability_id] ?? 0) + 1;
-      });
-      setCounts(next);
-    }
-
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    setCapabilities([]);
-    setCounts({});
-    setEditingId(null);
-    setNewDescription("");
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subjectId]);
-
-  const handleChanged = () => {
-    load();
-    onChanged?.();
-  };
+      setCriteriaByCapability({});
+      setEditingId(null);
+      setNewDescription("");
+      load();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [subjectId]);
 
   const nextCapabilityPosition = (kind: string) =>
     capabilities
       .filter((capability) => capability.kind === kind)
       .reduce((max, capability) => Math.max(max, capability.position), 0) + 1;
 
-  const addCapability = async (event: React.FormEvent) => {
+  const addCapability = (event: React.FormEvent) => {
     event.preventDefault();
     const text = newDescription.trim();
     if (!text) return;
 
-    setSavingNew(true);
-    const { error } = await supabase.from("subject_capabilities").insert({
-      subject_id: subjectId,
+    const capability: CapabilityRow = {
+      id: crypto.randomUUID(),
       kind: newKind,
       position: nextCapabilityPosition(newKind),
       description: text,
-    });
-    setSavingNew(false);
+    };
 
-    if (error) {
-      toast({
-        title: "Erro ao adicionar capacidade",
-        description: error.message,
-        variant: "destructive",
-      });
-      return;
-    }
-
+    setCapabilities((prev) => [...prev, capability]);
+    setCriteriaByCapability((prev) => ({ ...prev, [capability.id]: [] }));
     setNewDescription("");
-    handleChanged();
   };
 
   const startEditCapability = (capability: CapabilityRow) => {
@@ -578,35 +647,25 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
     setEditKind(capability.kind);
   };
 
-  const saveCapability = async (capability: CapabilityRow) => {
+  const saveCapability = (capability: CapabilityRow) => {
     const text = editDescription.trim();
     if (!text) return;
 
     const kindChanged = editKind !== capability.kind;
     const position = kindChanged ? nextCapabilityPosition(editKind) : capability.position;
 
-    setSavingEdit(true);
-    const { error } = await supabase
-      .from("subject_capabilities")
-      .update({ description: text, kind: editKind, position })
-      .eq("id", capability.id);
-    setSavingEdit(false);
-
-    if (error) {
-      toast({
-        title: "Erro ao salvar capacidade",
-        description: error.message,
-        variant: "destructive",
-      });
-      return;
-    }
-
+    setCapabilities((prev) =>
+      prev.map((item) =>
+        item.id === capability.id
+          ? { ...item, description: text, kind: editKind, position }
+          : item
+      )
+    );
     setEditingId(null);
-    handleChanged();
   };
 
-  const removeCapability = async (capability: CapabilityRow) => {
-    const count = counts[capability.id] ?? 0;
+  const removeCapability = (capability: CapabilityRow) => {
+    const count = (criteriaByCapability[capability.id] ?? []).length;
     const detail =
       count > 0
         ? ` Os ${count} critério(s) e as avaliações já lançadas nela também serão removidos.`
@@ -614,24 +673,142 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
 
     if (!confirm(`Excluir a capacidade "${capability.description}"?${detail}`)) return;
 
-    setDeletingId(capability.id);
-    const { error } = await supabase
-      .from("subject_capabilities")
-      .delete()
-      .eq("id", capability.id);
-    setDeletingId(null);
+    setCapabilities((prev) => prev.filter((item) => item.id !== capability.id));
+    setCriteriaByCapability((prev) => {
+      const next = { ...prev };
+      delete next[capability.id];
+      return next;
+    });
+    if (editingId === capability.id) setEditingId(null);
+  };
+
+  const updateCriteria = (capabilityId: string, next: Criterion[]) => {
+    setCriteriaByCapability((prev) => ({ ...prev, [capabilityId]: sortCriteria(next) }));
+  };
+
+  const hasPendingChanges = () => {
+    const snapshot = loadedRef.current;
+    const currentCriteria = Object.values(criteriaByCapability).flat();
+
+    if (snapshot.capabilities.size !== capabilities.length) return true;
+    for (const capability of capabilities) {
+      const before = snapshot.capabilities.get(capability.id);
+      if (
+        !before ||
+        before.kind !== capability.kind ||
+        before.position !== capability.position ||
+        before.description !== capability.description
+      ) {
+        return true;
+      }
+    }
+
+    if (snapshot.criteria.size !== currentCriteria.length) return true;
+    for (const criterion of currentCriteria) {
+      const before = snapshot.criteria.get(criterion.id);
+      if (
+        !before ||
+        before.capability_id !== criterion.capability_id ||
+        before.kind !== criterion.kind ||
+        before.position !== criterion.position ||
+        before.description !== criterion.description
+      ) {
+        return true;
+      }
+    }
+
+    return false;
+  };
+
+  const saveDraft = async (): Promise<boolean> => {
+    if (!hasPendingChanges()) return true;
+
+    const snapshot = loadedRef.current;
+    const currentCriteria = Object.values(criteriaByCapability).flat();
+    const currentCapabilityIds = new Set(capabilities.map((capability) => capability.id));
+    const currentCriterionIds = new Set(currentCriteria.map((criterion) => criterion.id));
+
+    const capabilitiesToSave = capabilities.filter((capability) => {
+      const before = snapshot.capabilities.get(capability.id);
+      return (
+        !before ||
+        before.kind !== capability.kind ||
+        before.position !== capability.position ||
+        before.description !== capability.description
+      );
+    });
+
+    const criteriaToSave = currentCriteria.filter((criterion) => {
+      const before = snapshot.criteria.get(criterion.id);
+      return (
+        !before ||
+        before.capability_id !== criterion.capability_id ||
+        before.kind !== criterion.kind ||
+        before.position !== criterion.position ||
+        before.description !== criterion.description
+      );
+    });
+
+    const removedCapabilities = [...snapshot.capabilities.keys()].filter(
+      (id) => !currentCapabilityIds.has(id)
+    );
+    const removedCapabilitiesSet = new Set(removedCapabilities);
+    const removedCriteria = [...snapshot.criteria.values()]
+      .filter(
+        (criterion) =>
+          !currentCriterionIds.has(criterion.id) &&
+          !removedCapabilitiesSet.has(criterion.capability_id)
+      )
+      .map((criterion) => criterion.id);
+
+    setSaving(true);
+    const { error } = await supabase.rpc("save_subject_criteria", {
+      p_subject_id: subjectId,
+      p_capabilities: capabilitiesToSave.map((capability) => ({
+        id: capability.id,
+        kind: capability.kind,
+        position: capability.position,
+        description: capability.description,
+      })),
+      p_criteria: criteriaToSave.map((criterion) => ({
+        id: criterion.id,
+        capability_id: criterion.capability_id,
+        kind: criterion.kind,
+        position: criterion.position,
+        description: criterion.description,
+      })),
+      p_removed_capabilities: removedCapabilities,
+      p_removed_criteria: removedCriteria,
+    });
+    setSaving(false);
 
     if (error) {
       toast({
-        title: "Erro ao excluir capacidade",
+        title: "Erro ao salvar os critérios",
         description: error.message,
         variant: "destructive",
       });
-      return;
+      return false;
     }
 
-    if (editingId === capability.id) setEditingId(null);
-    handleChanged();
+    loadedRef.current = {
+      capabilities: new Map(capabilities.map((capability) => [capability.id, { ...capability }])),
+      criteria: new Map(currentCriteria.map((criterion) => [criterion.id, { ...criterion }])),
+    };
+    onChanged?.();
+    return true;
+  };
+
+  useImperativeHandle(ref, () => ({ save: saveDraft }));
+
+  const openImport = async () => {
+    if (hasPendingChanges() && !(await saveDraft())) return;
+    setImportOpen(true);
+  };
+
+  const handleImported = async () => {
+    await load();
+    onChanged?.();
   };
 
   if (loading) {
@@ -641,12 +818,22 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Cada capacidade precisa de pelo menos um critério. O <strong>Crítico</strong> é
-          obrigatório; os <strong>Desejáveis</strong> contam para o mínimo configurado na
-          matéria.
-        </p>
-        <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+        <div className="max-w-2xl space-y-1">
+          <p className="text-sm text-muted-foreground">
+            Cada capacidade precisa de pelo menos um critério. O <strong>Crítico</strong> é
+            obrigatório; os <strong>Desejáveis</strong> contam para o mínimo configurado na
+            matéria.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            As alterações são aplicadas quando você fecha este quadro.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void openImport()}
+          disabled={saving}
+        >
           <Upload className="mr-2 h-4 w-4" /> Importar do plano de ensino
         </Button>
       </div>
@@ -673,9 +860,8 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
             value={newDescription}
             onChange={(event) => setNewDescription(event.target.value)}
           />
-          <Button type="submit" size="sm" disabled={savingNew || !newDescription.trim()}>
-            <Plus className="mr-1 h-4 w-4" />
-            {savingNew ? "Adicionando..." : "Adicionar"}
+          <Button type="submit" size="sm" disabled={!newDescription.trim()}>
+            <Plus className="mr-1 h-4 w-4" /> Adicionar
           </Button>
         </div>
       </form>
@@ -700,10 +886,10 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
                 <CapabilitySection
                   key={capability.id}
                   capability={capability}
-                  count={counts[capability.id] ?? 0}
+                  criteria={criteriaByCapability[capability.id] ?? []}
                   editing={editingId === capability.id}
-                  saving={savingEdit}
-                  deleting={deletingId === capability.id}
+                  saving={saving}
+                  deleting={false}
                   editDescription={editDescription}
                   editKind={editKind}
                   onEditDescription={setEditDescription}
@@ -712,7 +898,7 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
                   onCancelEdit={() => setEditingId(null)}
                   onSaveEdit={() => saveCapability(capability)}
                   onDelete={() => removeCapability(capability)}
-                  onChanged={handleChanged}
+                  onCriteriaChange={(next) => updateCriteria(capability.id, next)}
                 />
               ))}
             </div>
@@ -725,9 +911,10 @@ export function SubjectCriteriaPanel({ subjectId, onChanged }: SubjectCriteriaPa
         onOpenChange={setImportOpen}
         subjectId={subjectId}
         capabilities={capabilities}
-        onImported={handleChanged}
+        onImported={handleImported}
       />
     </div>
   );
-}
+  }
+);
 

@@ -748,6 +748,16 @@ export type Database = {
         }
         Returns: Json
       }
+      save_subject_criteria: {
+        Args: {
+          p_subject_id: string
+          p_capabilities: Json
+          p_criteria: Json
+          p_removed_capabilities: Json
+          p_removed_criteria: Json
+        }
+        Returns: Json
+      }
       student_capability_status: {
         Args: {
           p_class_subject_id: string
