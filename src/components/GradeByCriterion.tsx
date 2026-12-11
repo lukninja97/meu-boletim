@@ -194,14 +194,42 @@ const GradeByCriterion = ({
   const save = async () => {
     if (!canEdit) return;
 
-    const payload = Array.from(touched).map((key) => {
+    const touchedStudents = new Set<string>();
+    const payloadMap = new Map<
+      string,
+      { criterion_id: string; student_id: string; met: boolean }
+    >();
+
+    touched.forEach((key) => {
       const separator = key.indexOf(":");
-      return {
-        criterion_id: key.slice(0, separator),
-        student_id: key.slice(separator + 1),
+      const criterionId = key.slice(0, separator);
+      const studentId = key.slice(separator + 1);
+      touchedStudents.add(studentId);
+      payloadMap.set(key, {
+        criterion_id: criterionId,
+        student_id: studentId,
         met: values.get(key) ?? false,
-      };
+      });
     });
+
+    // O crítico começa marcado na tela. Se o professor avaliou o aluno e deixou
+    // o crítico nesse padrão, grava o "atingido" junto para a nota considerar.
+    rows.forEach((row) => {
+      if (row.criterion_kind !== "critico" || row.assessed) return;
+      if (!touchedStudents.has(row.student_id)) return;
+
+      const key = keyOf(row.criterion_id, row.student_id);
+      if (payloadMap.has(key)) return;
+      if (values.get(key) === false) return;
+
+      payloadMap.set(key, {
+        criterion_id: row.criterion_id,
+        student_id: row.student_id,
+        met: true,
+      });
+    });
+
+    const payload = Array.from(payloadMap.values());
 
     if (payload.length === 0) {
       toast({ title: "Nenhuma alteração para salvar" });

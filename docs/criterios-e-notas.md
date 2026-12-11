@@ -204,8 +204,9 @@ Além da avaliação aluno a aluno, a aba **Critérios** tem o botão **Avaliar 
 1. A tela lista os **critérios** agrupados por capacidade; cada coluna é um aluno da turma.
 2. Marque, em cada critério, quais alunos o atingiram. Os botões **Todos** e **Nenhum** da
    linha marcam a turma inteira naquele critério.
-3. Células ainda não avaliadas aparecem com o padrão (críticos marcados), mas só as
-   marcações alteradas são gravadas; quem não foi tocado continua **sem avaliação**.
+3. Células ainda não avaliadas aparecem com o padrão (críticos marcados). Ao avaliar um
+   aluno, os críticos que ficaram nesse padrão são gravados como atingidos; quem não teve
+   nenhuma marcação continua **sem avaliação**.
 4. **Salvar avaliação** grava as marcações em `criterion_assessments` e recalcula a nota
    dos alunos alterados.
 5. Para salvar é preciso que todas as capacidades da matéria já tenham critério.
@@ -220,6 +221,7 @@ Além da avaliação aluno a aluno, a aba **Critérios** tem o botão **Avaliar 
 | Tabela de Níveis de Desempenho e cálculo da nota por nível | `supabase/migrations/20261207000700_niveis_desempenho.sql` |
 | Crítico começa atingido e gravação de todos os critérios | `supabase/migrations/20261207000800_criterio_critico_padrao_atingido.sql` |
 | Avaliação por critério (matriz critério × aluno) | `supabase/migrations/20261207000900_avaliacao_por_criterio.sql` |
+| Críticos padrão gravados na matriz e recálculo das notas | `supabase/migrations/20261211000000_criticos_padrao_na_avaliacao.sql` |
 
 ### Funções
 
