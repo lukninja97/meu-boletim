@@ -450,7 +450,7 @@ const CriteriaAssessment = ({
                 onClick={() => void closeCriteria()}
                 disabled={criteriaSaving}
               >
-                {criteriaSaving ? "Salvando..." : "Fechar"}
+                {criteriaSaving ? "Salvando..." : "Salvar e fechar"}
               </Button>
             </DialogFooter>
           </DialogContent>

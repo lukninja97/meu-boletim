@@ -143,9 +143,9 @@ Exemplos com 9 capacidades e mínimo de 60%:
    com as pendentes já abertas. Em cada uma, cadastre critérios escolhendo **Desejável**
    ou **Crítico**; todo critério novo já vem como **Crítico** e você muda para Desejável
    quando for o caso.
-5. As alterações do diálogo ficam em memória e são gravadas de uma vez ao **Fechar** o
-   quadro (X, clique fora, Esc ou botão Fechar), sem recarregar a tela durante a edição.
-   Se a gravação falhar, o diálogo continua aberto e mostra o erro.
+5. As alterações do diálogo ficam em memória e são gravadas de uma vez ao sair do
+   quadro (**Salvar e fechar**, X, clique fora ou Esc), sem recarregar a tela durante a
+   edição. Se a gravação falhar, o diálogo continua aberto e mostra o erro.
 6. Com todas as capacidades criterizadas, a avaliação e a geração de notas são liberadas
    na própria aba.
 
