@@ -873,7 +873,9 @@ export const SubjectCriteriaPanel = forwardRef<SubjectCriteriaPanelHandle, Subje
       )}
 
       {CAPABILITY_KIND_ORDER.map((kind) => {
-        const list = capabilities.filter((capability) => capability.kind === kind);
+        const list = capabilities
+          .filter((capability) => capability.kind === kind)
+          .sort((a, b) => a.position - b.position);
         if (!list.length) return null;
 
         return (
