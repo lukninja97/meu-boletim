@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import StudentHeader from "@/components/StudentHeader";
+import StudentAttendanceReports from "@/components/StudentAttendanceReports";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -32,6 +33,7 @@ const AlunoTurmaDetalhes = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const [studentName, setStudentName] = useState("");
+  const [studentId, setStudentId] = useState("");
   const [classInfo, setClassInfo] = useState<ClassInfo | null>(null);
   const [semesters, setSemesters] = useState<{ semesterNumber: number; status: string }[]>([]);
   const [viewSemester, setViewSemester] = useState<number | null>(null);
@@ -52,6 +54,7 @@ const AlunoTurmaDetalhes = () => {
         navigate("/auth");
         return;
       }
+      setStudentId(user.id);
 
       const [profileRes, enrollmentRes] = await Promise.all([
         supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
@@ -231,7 +234,7 @@ const AlunoTurmaDetalhes = () => {
         onBack={() => navigate("/aluno")}
       />
 
-      <main className="container mx-auto px-4 py-8">
+      <main className="container mx-auto space-y-6 px-4 py-8">
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
             <div>
@@ -318,6 +321,12 @@ const AlunoTurmaDetalhes = () => {
             )}
           </CardContent>
         </Card>
+
+        <StudentAttendanceReports
+          classId={id ?? ""}
+          semester={shownSemester}
+          studentId={studentId}
+        />
       </main>
     </div>
   );

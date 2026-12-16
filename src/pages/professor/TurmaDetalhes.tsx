@@ -13,6 +13,7 @@ import WeeklySchedule, { type WeeklyScheduleBlock } from "@/components/WeeklySch
 import GradesMatrix from "@/components/GradesMatrix";
 import CriteriaAssessment from "@/components/CriteriaAssessment";
 import AttendanceCall from "@/components/AttendanceCall";
+import AttendanceReports from "@/components/AttendanceReports";
 import { reopenSemester } from "@/lib/semester";
 import { toast } from "@/hooks/use-toast";
 import { useClassDetails, type SubjectProgress } from "@/hooks/use-class-details";
@@ -49,7 +50,7 @@ const TurmaDetalhes = () => {
   const [viewSemester, setViewSemester] = useState<number | null>(null);
   const [reopening, setReopening] = useState(false);
   const { data, loading, error, reload } = useClassDetails(id, viewSemester ?? undefined);
-  const { isProfessor } = useRoles();
+  const { isProfessor, isCoordenador } = useRoles();
 
   if (loading && !data) {
     return (
@@ -251,6 +252,7 @@ const TurmaDetalhes = () => {
             <TabsTrigger value="notas">Alunos e notas ({students.length})</TabsTrigger>
             <TabsTrigger value="criterios">Critérios</TabsTrigger>
             <TabsTrigger value="presenca">Presença</TabsTrigger>
+            <TabsTrigger value="relatorios">Relatórios</TabsTrigger>
           </TabsList>
 
           <TabsContent value="resumo" className="space-y-6">
@@ -428,6 +430,20 @@ const TurmaDetalhes = () => {
                 </CardHeader>
               </Card>
             )}
+          </TabsContent>
+
+          <TabsContent value="relatorios">
+            <AttendanceReports
+              classId={classInfo.id}
+              className={classInfo.name}
+              course={course?.name ?? classInfo.course}
+              city={classInfo.city}
+              year={classInfo.year}
+              semester={shownSemester}
+              subjects={subjects}
+              meId={meId}
+              isCoordenador={isCoordenador}
+            />
           </TabsContent>
         </Tabs>
       </main>

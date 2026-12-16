@@ -58,6 +58,144 @@ export type Database = {
           },
         ]
       }
+      attendance_reports: {
+        Row: {
+          absence_pct: number
+          band: "alerta_10" | "alerta_15" | "alerta_20" | "alerta_25"
+          class_id: string
+          class_subject_id: string | null
+          class_subject_ids: string[]
+          content: Json
+          content_hash: string
+          created_at: string
+          id: string
+          issued_at: string
+          issued_by: string | null
+          missed_lessons: number
+          reference_lessons: number
+          report_type: "controle_frequencia" | "acompanhamento_pedagogico"
+          semester_number: number
+          snapshot: Json
+          status: "emitido" | "assinado_parcial" | "assinado" | "cancelado"
+          student_id: string
+          supersedes_report_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          absence_pct: number
+          band: "alerta_10" | "alerta_15" | "alerta_20" | "alerta_25"
+          class_id: string
+          class_subject_id?: string | null
+          class_subject_ids?: string[]
+          content?: Json
+          content_hash: string
+          created_at?: string
+          id?: string
+          issued_at?: string
+          issued_by?: string | null
+          missed_lessons?: number
+          reference_lessons?: number
+          report_type: "controle_frequencia" | "acompanhamento_pedagogico"
+          semester_number: number
+          snapshot: Json
+          status?: "emitido" | "assinado_parcial" | "assinado" | "cancelado"
+          student_id: string
+          supersedes_report_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          absence_pct?: number
+          band?: "alerta_10" | "alerta_15" | "alerta_20" | "alerta_25"
+          class_id?: string
+          class_subject_id?: string | null
+          class_subject_ids?: string[]
+          content?: Json
+          content_hash?: string
+          created_at?: string
+          id?: string
+          issued_at?: string
+          issued_by?: string | null
+          missed_lessons?: number
+          reference_lessons?: number
+          report_type?: "controle_frequencia" | "acompanhamento_pedagogico"
+          semester_number?: number
+          snapshot?: Json
+          status?: "emitido" | "assinado_parcial" | "assinado" | "cancelado"
+          student_id?: string
+          supersedes_report_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_reports_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_reports_class_subject_id_fkey"
+            columns: ["class_subject_id"]
+            isOneToOne: false
+            referencedRelation: "class_subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_reports_supersedes_report_id_fkey"
+            columns: ["supersedes_report_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      report_signatures: {
+        Row: {
+          content_hash: string
+          id: string
+          method: "login" | "canvas"
+          report_id: string
+          role: "aluno" | "docente"
+          signature: string | null
+          signed_at: string
+          signer_name: string
+          signer_user_id: string | null
+          verification_code: string
+        }
+        Insert: {
+          content_hash: string
+          id?: string
+          method?: "login" | "canvas"
+          report_id: string
+          role: "aluno" | "docente"
+          signature?: string | null
+          signed_at?: string
+          signer_name: string
+          signer_user_id?: string | null
+          verification_code: string
+        }
+        Update: {
+          content_hash?: string
+          id?: string
+          method?: "login" | "canvas"
+          report_id?: string
+          role?: "aluno" | "docente"
+          signature?: string | null
+          signed_at?: string
+          signer_name?: string
+          signer_user_id?: string | null
+          verification_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_signatures_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       capability_criteria: {
         Row: {
           capability_id: string
@@ -849,6 +987,59 @@ export type Database = {
         Returns: {
           class_subject_id: string
           taught_lessons: number
+        }[]
+      }
+      class_attendance_report: {
+        Args: {
+          p_class_id: string
+          p_semester_number: number
+        }
+        Returns: {
+          student_id: string
+          student_name: string
+          roll_number: number | null
+          class_subject_id: string
+          subject_code: string
+          subject_name: string
+          reference_lessons: number
+          missed_lessons: number
+          absence_pct: number | string
+        }[]
+      }
+      create_attendance_report: {
+        Args: {
+          p_class_id: string
+          p_student_id: string
+          p_semester_number: number
+          p_report_type: string
+          p_class_subject_ids: string[]
+          p_content?: Json
+        }
+        Returns: Json
+      }
+      sign_attendance_report: {
+        Args: {
+          p_report_id: string
+          p_role: string
+        }
+        Returns: Json
+      }
+      cancel_attendance_report: {
+        Args: {
+          p_report_id: string
+        }
+        Returns: Json
+      }
+      student_attendance_days: {
+        Args: {
+          p_class_id: string
+          p_student_id: string
+          p_semester_number: number
+        }
+        Returns: {
+          class_subject_id: string
+          attendance_date: string
+          missed_classes: number
         }[]
       }
       class_missed_by_student: {
