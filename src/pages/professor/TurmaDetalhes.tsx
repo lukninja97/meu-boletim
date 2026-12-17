@@ -442,6 +442,7 @@ const TurmaDetalhes = () => {
               semester={shownSemester}
               subjects={subjects}
               meId={meId}
+              isProfessor={isProfessor}
               isCoordenador={isCoordenador}
             />
           </TabsContent>
