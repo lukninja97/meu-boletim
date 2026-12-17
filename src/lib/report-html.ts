@@ -99,7 +99,7 @@ function headerHtml(snapshot: ReportSnapshot): string {
 
 function signedBlock(
   label: string,
-  role: "aluno" | "docente" | null,
+  role: "aluno" | "docente" | "coordenador" | null,
   signatures: ReportSignature[]
 ): string {
   if (!role) {
@@ -202,6 +202,7 @@ function controleFrequenciaHtml(doc: ReportDocument): string {
   const history = thresholdHistory(subject);
   const docenteSignature = signatures.find((item) => item.role === "docente");
   const alunoSignature = signatures.find((item) => item.role === "aluno");
+  const coordenadorSignature = signatures.find((item) => item.role === "coordenador");
   const signatureCell = (signature: ReportSignature | undefined) =>
     signature
       ? `<span class="sig-inline">Assinado</span><br /><span class="sig-inline-date">${escapeHtml(
@@ -209,6 +210,7 @@ function controleFrequenciaHtml(doc: ReportDocument): string {
         )}</span>`
       : "";
   const docenteCell = signatureCell(docenteSignature);
+  const coordenadorCell = signatureCell(coordenadorSignature);
   const alunoCell = signatureCell(alunoSignature);
   const orientationDate = alunoSignature ? escapeHtml(formatDate(alunoSignature.signed_at)) : "";
 
@@ -221,7 +223,7 @@ function controleFrequenciaHtml(doc: ReportDocument): string {
               <td class="num">${escapeHtml(row.pct)}%</td>
               <td class="num">${escapeHtml(row.missed)}</td>
               <td>${docenteCell}</td>
-              <td></td>
+              <td>${coordenadorCell}</td>
               <td></td>
               <td>${alunoCell}</td>
               <td class="num">${orientationDate}</td>
@@ -236,7 +238,7 @@ function controleFrequenciaHtml(doc: ReportDocument): string {
         <td class="num">&mdash;</td>
         <td class="num">${escapeHtml(subject.missedLessons)}</td>
         <td>${docenteCell}</td>
-        <td></td>
+        <td>${coordenadorCell}</td>
         <td></td>
         <td>${alunoCell}</td>
         <td class="num">${orientationDate}</td>
@@ -318,7 +320,7 @@ function controleFrequenciaHtml(doc: ReportDocument): string {
 
       <div class="signatures">
         ${signedBlock("Docente", "docente", signatures)}
-        ${signedBlock("Coordenação", null, signatures)}
+        ${signedBlock("Coordenação", "coordenador", signatures)}
         ${signedBlock("Aluno(a)", "aluno", signatures)}
         ${signedBlock("Analista de Qualidade de Vida", null, signatures)}
       </div>
@@ -435,6 +437,7 @@ function acompanhamentoHtml(doc: ReportDocument): string {
         ${signedBlock("Aluno(a)", "aluno", signatures)}
         ${signedBlock("Responsável legal (quando for o caso)", null, signatures)}
         ${signedBlock("Docente / Responsável pelo registro", "docente", signatures)}
+        ${signedBlock("Coordenação", "coordenador", signatures)}
         ${signedBlock("Analista de Qualidade de Vida", null, signatures)}
       </div>
       ${footerHtml(doc.report_type, snapshot)}

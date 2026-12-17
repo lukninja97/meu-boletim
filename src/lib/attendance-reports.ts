@@ -7,7 +7,7 @@ export type AttendanceBand =
   | "alerta_25";
 
 export type ReportType = "controle_frequencia" | "acompanhamento_pedagogico";
-export type ReportRole = "aluno" | "docente";
+export type ReportRole = "aluno" | "docente" | "coordenador";
 export type ReportStatus = "emitido" | "assinado_parcial" | "assinado" | "cancelado";
 export type ReportMeasure = "orientacao" | "advertencia" | "suspensao";
 

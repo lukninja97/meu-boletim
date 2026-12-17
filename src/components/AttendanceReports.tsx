@@ -258,9 +258,10 @@ const AttendanceReports = ({
     return map;
   }, [reports]);
 
+  /** A coordenação não emite relatórios: apenas o professor. */
   const canManageCell = useCallback(
-    (_cell: StudentSubjectCell) => isCoordenador || isProfessor,
-    [isCoordenador, isProfessor]
+    (_cell: StudentSubjectCell) => isProfessor,
+    [isProfessor]
   );
 
   const toSeed = (cell: StudentSubjectCell): ReportSubjectSeed => ({
@@ -295,11 +296,16 @@ const AttendanceReports = ({
     [reports, viewReportId]
   );
 
-  const signAsDocente = useMemo<ReportRole | null>(() => {
+  const signRole = useMemo<ReportRole | null>(() => {
     if (!viewReport) return null;
-    if (viewReport.status === "cancelado" || viewReport.status === "assinado") return null;
+    if (viewReport.status === "cancelado") return null;
+    if (isCoordenador) {
+      if (signatureByRole(viewReport, "coordenador")) return null;
+      return "coordenador";
+    }
+    if (viewReport.status === "assinado") return null;
     if (signatureByRole(viewReport, "docente")) return null;
-    return isCoordenador || isProfessor ? "docente" : null;
+    return isProfessor ? "docente" : null;
   }, [viewReport, isCoordenador, isProfessor]);
 
   const canCancelReport =
@@ -602,7 +608,7 @@ const AttendanceReports = ({
                                     </Button>
                                   ) : (
                                     <span className="text-xs text-muted-foreground">
-                                      Outra matéria
+                                      {isCoordenador ? "Aguardando emissão" : "Outra matéria"}
                                     </span>
                                   )
                                 ) : (
@@ -620,22 +626,26 @@ const AttendanceReports = ({
                     <div className="text-sm">
                       <p className="font-medium">Acompanhamento Pedagógico</p>
                       <p className="text-xs text-muted-foreground">
-                        Reúne as UCs em alerta que você pode acompanhar ({reportableAlerts.length}).
+                        {isProfessor
+                          ? `Reúne as UCs em alerta que você pode acompanhar (${reportableAlerts.length}).`
+                          : "A coordenação acompanha e assina os relatórios emitidos pelo professor."}
                       </p>
                     </div>
-                    <Button
-                      size="sm"
-                      disabled={reportableAlerts.length === 0}
-                      onClick={() =>
-                        openReportForm(
-                          "acompanhamento_pedagogico",
-                          selectedStudent,
-                          reportableAlerts
-                        )
-                      }
-                    >
-                      Emitir Acompanhamento
-                    </Button>
+                    {isProfessor && (
+                      <Button
+                        size="sm"
+                        disabled={reportableAlerts.length === 0}
+                        onClick={() =>
+                          openReportForm(
+                            "acompanhamento_pedagogico",
+                            selectedStudent,
+                            reportableAlerts
+                          )
+                        }
+                      >
+                        Emitir Acompanhamento
+                      </Button>
+                    )}
                   </div>
 
                   <div>
@@ -651,6 +661,7 @@ const AttendanceReports = ({
                         {studentReports.map((report) => {
                           const alunoSig = signatureByRole(report, "aluno");
                           const docenteSig = signatureByRole(report, "docente");
+                          const coordenadorSig = signatureByRole(report, "coordenador");
                           return (
                             <div
                               key={report.id}
@@ -671,7 +682,8 @@ const AttendanceReports = ({
                                 </div>
                                 <div className="mt-1 text-[11px] text-muted-foreground">
                                   Docente: {docenteSig ? "assinado" : "pendente"} · Aluno:{" "}
-                                  {alunoSig ? "assinado" : "pendente"}
+                                  {alunoSig ? "assinado" : "pendente"} · Coordenação:{" "}
+                                  {coordenadorSig ? "assinado" : "pendente"}
                                 </div>
                               </div>
                               <Button
@@ -721,7 +733,7 @@ const AttendanceReports = ({
           onOpenChange={(open) => {
             if (!open) setViewReportId(null);
           }}
-          signAs={signAsDocente}
+          signAs={signRole}
           canCancel={canCancelReport}
           onChanged={load}
         />

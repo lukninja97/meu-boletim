@@ -155,7 +155,7 @@ export type Database = {
           id: string
           method: "login" | "canvas"
           report_id: string
-          role: "aluno" | "docente"
+          role: "aluno" | "docente" | "coordenador"
           signature: string | null
           signed_at: string
           signer_name: string
@@ -167,7 +167,7 @@ export type Database = {
           id?: string
           method?: "login" | "canvas"
           report_id: string
-          role: "aluno" | "docente"
+          role: "aluno" | "docente" | "coordenador"
           signature?: string | null
           signed_at?: string
           signer_name: string

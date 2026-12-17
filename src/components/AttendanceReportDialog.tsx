@@ -71,10 +71,11 @@ const AttendanceReportDialog = ({
 
   const alunoSig = signatureByRole(report, "aluno");
   const docenteSig = signatureByRole(report, "docente");
+  const coordenadorSig = signatureByRole(report, "coordenador");
   const canSign =
     Boolean(signAs) &&
     report.status !== "cancelado" &&
-    report.status !== "assinado" &&
+    (signAs === "coordenador" || report.status !== "assinado") &&
     !signatureByRole(report, signAs as ReportRole);
   const canCancelNow =
     canCancel && report.status !== "cancelado" && report.status !== "assinado";
@@ -93,7 +94,9 @@ const AttendanceReportDialog = ({
         description:
           signAs === "aluno"
             ? "Sua assinatura foi registrada."
-            : "Assinatura do docente registrada.",
+            : signAs === "coordenador"
+              ? "Assinatura da coordenação registrada."
+              : "Assinatura do docente registrada.",
       });
       await onChanged();
     } catch (error) {
@@ -139,7 +142,7 @@ const AttendanceReportDialog = ({
     }
   };
 
-  const signatureLine = (label: string, signed: typeof alunoSig) => (
+  const signatureLine = (label: string, signed: typeof alunoSig, optional = false) => (
     <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
       <span className="font-medium">{label}</span>
       {signed ? (
@@ -147,6 +150,10 @@ const AttendanceReportDialog = ({
           <span className="block font-medium text-foreground">{signed.signer_name}</span>
           {formatDateTime(signed.signed_at)} · código {signed.verification_code}
         </span>
+      ) : optional ? (
+        <Badge variant="outline" className="text-muted-foreground">
+          Opcional
+        </Badge>
       ) : (
         <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900">
           Pendente
@@ -185,10 +192,11 @@ const AttendanceReportDialog = ({
           <div className="space-y-3">
             <div className="space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Assinaturas obrigatórias
+                Assinaturas
               </p>
               {signatureLine("Docente", docenteSig)}
               {signatureLine("Aluno", alunoSig)}
+              {signatureLine("Coordenação", coordenadorSig, true)}
             </div>
 
             <div className="rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
@@ -249,7 +257,9 @@ const AttendanceReportDialog = ({
                 ? "Assinando..."
                 : signAs === "docente"
                   ? "Assinar como docente"
-                  : "Assinar como aluno"}
+                  : signAs === "coordenador"
+                    ? "Assinar como coordenação"
+                    : "Assinar como aluno"}
             </Button>
           )}
         </DialogFooter>
