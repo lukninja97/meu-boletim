@@ -1,4 +1,5 @@
 import {
+  formatDate,
   formatDateTime,
   measureLabel,
   type AttendanceReport,
@@ -74,6 +75,8 @@ const BASE_CSS = `
   .sig-name { font-size: 8pt; font-weight: 600; margin-top: .6mm; }
   .sig-meta { font-size: 6.4pt; color: #374151; margin-top: .5mm; line-height: 1.3; }
   .sig-pending { font-size: 6.6pt; color: #b45309; margin-top: .6mm; }
+  .sig-inline { font-weight: 700; }
+  .sig-inline-date { font-size: 6.4pt; color: #4b5563; }
   .footer { display: flex; justify-content: space-between; gap: 3mm; border-top: 0.3mm solid #9ca3af; margin-top: 3mm; padding-top: 1.2mm; font-size: 6.4pt; color: #4b5563; }
   .format { text-align: center; font-size: 7.5pt; margin-top: 1mm; }
 `;
@@ -197,6 +200,18 @@ function controleFrequenciaHtml(doc: ReportDocument): string {
   if (!subject) return "";
 
   const history = thresholdHistory(subject);
+  const docenteSignature = signatures.find((item) => item.role === "docente");
+  const alunoSignature = signatures.find((item) => item.role === "aluno");
+  const signatureCell = (signature: ReportSignature | undefined) =>
+    signature
+      ? `<span class="sig-inline">Assinado</span><br /><span class="sig-inline-date">${escapeHtml(
+          formatDateTime(signature.signed_at)
+        )}</span>`
+      : "";
+  const docenteCell = signatureCell(docenteSignature);
+  const alunoCell = signatureCell(alunoSignature);
+  const orientationDate = alunoSignature ? escapeHtml(formatDate(alunoSignature.signed_at)) : "";
+
   const rows = history.length
     ? history
         .map(
@@ -205,11 +220,11 @@ function controleFrequenciaHtml(doc: ReportDocument): string {
               <td class="num">${escapeHtml(row.date)}</td>
               <td class="num">${escapeHtml(row.pct)}%</td>
               <td class="num">${escapeHtml(row.missed)}</td>
+              <td>${docenteCell}</td>
               <td></td>
               <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
+              <td>${alunoCell}</td>
+              <td class="num">${orientationDate}</td>
               <td></td>
             </tr>
           `
@@ -220,7 +235,12 @@ function controleFrequenciaHtml(doc: ReportDocument): string {
         <td class="num">&mdash;</td>
         <td class="num">&mdash;</td>
         <td class="num">${escapeHtml(subject.missedLessons)}</td>
-        <td></td><td></td><td></td><td></td><td></td><td></td>
+        <td>${docenteCell}</td>
+        <td></td>
+        <td></td>
+        <td>${alunoCell}</td>
+        <td class="num">${orientationDate}</td>
+        <td></td>
       </tr>
     `;
 
