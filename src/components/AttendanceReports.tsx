@@ -105,6 +105,7 @@ const AttendanceReports = ({
   const [studentDialogId, setStudentDialogId] = useState<string | null>(null);
   const [formState, setFormState] = useState<ReportFormState | null>(null);
   const [viewReportId, setViewReportId] = useState<string | null>(null);
+  const [batchEmitting, setBatchEmitting] = useState(false);
 
   const load = useCallback(async () => {
     if (!classId) return;
@@ -240,6 +241,22 @@ const AttendanceReports = ({
     return map;
   }, [reports]);
 
+  /** Último Controle de Frequência ativo (não cancelado) por UC. */
+  const activeControleBySubject = useMemo(() => {
+    const map = new Map<string, AttendanceReport>();
+    reports.forEach((report) => {
+      if (report.report_type !== "controle_frequencia") return;
+      if (report.status === "cancelado") return;
+      const subjectId = report.class_subject_ids[0];
+      if (!subjectId) return;
+      const current = map.get(subjectId);
+      if (!current || new Date(report.created_at) >= new Date(current.created_at)) {
+        map.set(subjectId, report);
+      }
+    });
+    return map;
+  }, [reports]);
+
   const canManageCell = useCallback(
     (cell: StudentSubjectCell) => isCoordenador || (meId !== null && cell.teacherId === meId),
     [isCoordenador, meId]
@@ -264,7 +281,6 @@ const AttendanceReports = ({
       });
       return;
     }
-    setStudentDialogId(null);
     setFormState({
       reportType,
       studentId: student.id,
@@ -295,6 +311,45 @@ const AttendanceReports = ({
   const handleIssued = async (reportId: string) => {
     await load();
     if (reportId) setViewReportId(reportId);
+  };
+
+  const handleBatchControle = async () => {
+    if (!selectedStudent) return;
+    const pending = selectedStudent.cells.filter(
+      (cell) =>
+        BAND_INFO[cell.band].requiresReport &&
+        canManageCell(cell) &&
+        !activeControleBySubject.has(cell.classSubjectId)
+    );
+    if (!pending.length) return;
+
+    setBatchEmitting(true);
+    let issued = 0;
+    const failures: string[] = [];
+    for (const cell of pending) {
+      const { error } = await supabase.rpc("create_attendance_report", {
+        p_class_id: classId,
+        p_student_id: selectedStudent.id,
+        p_semester_number: semester,
+        p_report_type: "controle_frequencia",
+        p_class_subject_ids: [cell.classSubjectId],
+        p_content: {},
+      });
+      if (error) failures.push(`${cell.code}: ${error.message}`);
+      else issued += 1;
+    }
+    await load();
+    setBatchEmitting(false);
+    toast({
+      title:
+        issued > 0
+          ? `${issued} Controle${issued === 1 ? "" : "s"} de Frequência emitido${issued === 1 ? "" : "s"}`
+          : "Nenhum relatório emitido",
+      description: failures.length
+        ? `Falhas: ${failures.join(" · ")}`
+        : `Um relatório por UC em alerta para ${selectedStudent.name}.`,
+      variant: failures.length ? "destructive" : "default",
+    });
   };
 
   const cardTone = "h-4 w-4 text-primary";
@@ -515,6 +570,9 @@ const AttendanceReports = ({
               (cell) => BAND_INFO[cell.band].requiresReport
             );
             const reportableAlerts = alertCells.filter(canManageCell);
+            const pendingControleCells = reportableAlerts.filter(
+              (cell) => !activeControleBySubject.has(cell.classSubjectId)
+            );
             const studentReports = reportsByStudent.get(selectedStudent.id) ?? [];
             return (
               <>
@@ -533,6 +591,74 @@ const AttendanceReports = ({
                 </DialogHeader>
 
                 <div className="space-y-4">
+                  <div className="rounded-md border bg-muted/30 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-sm">
+                        <p className="font-medium">Controle de Frequência por UC</p>
+                        <p className="text-xs text-muted-foreground">
+                          Uma folha por aluno + UC. {reportableAlerts.length} UC(s) com 10% ou mais
+                          de faltas.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        disabled={!pendingControleCells.length || batchEmitting}
+                        onClick={() => void handleBatchControle()}
+                      >
+                        {batchEmitting
+                          ? "Emitindo..."
+                          : pendingControleCells.length > 1
+                            ? `Emitir para ${pendingControleCells.length} UCs`
+                            : pendingControleCells.length === 1
+                              ? "Emitir Controle"
+                              : "Controles emitidos"}
+                      </Button>
+                    </div>
+                    {reportableAlerts.length === 0 ? (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Nenhuma UC sob sua responsabilidade atingiu 10% de faltas.
+                      </p>
+                    ) : (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {reportableAlerts.map((cell) => {
+                          const existing = activeControleBySubject.get(cell.classSubjectId);
+                          return (
+                            <div
+                              key={cell.classSubjectId}
+                              className="flex items-center gap-1.5 rounded-md border bg-background px-2 py-1"
+                            >
+                              <span className="text-xs font-semibold">{cell.code}</span>
+                              <span className="text-[11px] text-muted-foreground">
+                                {formatPercent(cell.absencePct)}
+                              </span>
+                              {existing ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-6 px-2 text-xs"
+                                  onClick={() => setViewReportId(existing.id)}
+                                >
+                                  {reportStatusLabel(existing.status)}
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-6 px-2 text-xs"
+                                  onClick={() =>
+                                    openReportForm("controle_frequencia", selectedStudent, [cell])
+                                  }
+                                >
+                                  Emitir
+                                </Button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
                   <div className="overflow-x-auto rounded-md border">
                     <Table>
                       <TableHeader>
@@ -549,6 +675,7 @@ const AttendanceReports = ({
                         {selectedStudent.cells.map((cell) => {
                           const info = BAND_INFO[cell.band];
                           const allowed = canManageCell(cell);
+                          const existingControle = activeControleBySubject.get(cell.classSubjectId);
                           return (
                             <TableRow key={cell.classSubjectId}>
                               <TableCell>
@@ -566,24 +693,32 @@ const AttendanceReports = ({
                                 <span className="text-xs">{info.label}</span>
                               </TableCell>
                               <TableCell className="text-right">
-                                {info.requiresReport && allowed ? (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() =>
-                                      openReportForm("controle_frequencia", selectedStudent, [cell])
-                                    }
-                                  >
-                                    Controle de Frequência
-                                  </Button>
-                                ) : info.requiresReport && !allowed ? (
-                                  <span className="text-xs text-muted-foreground">
-                                    Outra matéria
-                                  </span>
+                                {info.requiresReport ? (
+                                  existingControle ? (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => setViewReportId(existingControle.id)}
+                                    >
+                                      {reportStatusLabel(existingControle.status)}
+                                    </Button>
+                                  ) : allowed ? (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() =>
+                                        openReportForm("controle_frequencia", selectedStudent, [cell])
+                                      }
+                                    >
+                                      Emitir Controle
+                                    </Button>
+                                  ) : (
+                                    <span className="text-xs text-muted-foreground">
+                                      Outra matéria
+                                    </span>
+                                  )
                                 ) : (
-                                  <span className="text-xs text-muted-foreground">
-                                    Sem alerta
-                                  </span>
+                                  <span className="text-xs text-muted-foreground">Sem alerta</span>
                                 )}
                               </TableCell>
                             </TableRow>
@@ -654,10 +789,7 @@ const AttendanceReports = ({
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => {
-                                  setStudentDialogId(null);
-                                  setViewReportId(report.id);
-                                }}
+                                onClick={() => setViewReportId(report.id)}
                               >
                                 Abrir
                               </Button>
