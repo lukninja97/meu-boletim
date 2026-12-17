@@ -149,18 +149,62 @@ function footerHtml(reportType: ReportType, snapshot: ReportSnapshot): string {
   `;
 }
 
+interface ThresholdRow {
+  date: string;
+  pct: number;
+  missed: number;
+}
+
+const ABSENCE_THRESHOLDS = [10, 15, 20, 25];
+
+/**
+ * Histórico do Controle de Frequência: uma linha por faixa atingida (10%, 15%,
+ * 20% e 25%), com a data em que a soma de faltas cruzou a faixa e o total de
+ * faltas acumulado até aquela data.
+ */
+function thresholdHistory(subject: ReportSubjectSnapshot): ThresholdRow[] {
+  const reference = Number(subject.referenceLessons) || 0;
+  if (reference <= 0) return [];
+
+  const days = [...subject.missedDays]
+    .filter((day) => day.missed > 0)
+    .sort((a, b) => {
+      if (a.dateIso && b.dateIso) return a.dateIso.localeCompare(b.dateIso);
+      return a.date.localeCompare(b.date, "pt-BR");
+    });
+
+  const rows: ThresholdRow[] = [];
+  let cumulative = 0;
+  let next = 0;
+  for (const day of days) {
+    cumulative += day.missed;
+    const pct = (cumulative / reference) * 100;
+    while (next < ABSENCE_THRESHOLDS.length && pct >= ABSENCE_THRESHOLDS[next]) {
+      const threshold = ABSENCE_THRESHOLDS[next];
+      // Faltas necessárias para atingir a faixa (ex.: 10% de 120 aulas = 12).
+      const missedAtThreshold = Math.ceil((reference * threshold) / 100);
+      rows.push({ date: day.date, pct: threshold, missed: missedAtThreshold });
+      next += 1;
+    }
+    if (next >= ABSENCE_THRESHOLDS.length) break;
+  }
+  return rows;
+}
+
 function controleFrequenciaHtml(doc: ReportDocument): string {
   const { snapshot, content, signatures } = doc;
   const subject = snapshot.subjects[0];
   if (!subject) return "";
 
-  const rows = subject.missedDays.length
-    ? subject.missedDays
+  const history = thresholdHistory(subject);
+  const rows = history.length
+    ? history
         .map(
-          (day) => `
+          (row) => `
             <tr>
-              <td class="num">${escapeHtml(day.date)}</td>
-              <td class="num">${escapeHtml(day.missed)}</td>
+              <td class="num">${escapeHtml(row.date)}</td>
+              <td class="num">${escapeHtml(row.pct)}%</td>
+              <td class="num">${escapeHtml(row.missed)}</td>
               <td></td>
               <td></td>
               <td></td>
@@ -173,6 +217,7 @@ function controleFrequenciaHtml(doc: ReportDocument): string {
         .join("")
     : `
       <tr>
+        <td class="num">&mdash;</td>
         <td class="num">&mdash;</td>
         <td class="num">${escapeHtml(subject.missedLessons)}</td>
         <td></td><td></td><td></td><td></td><td></td><td></td>
@@ -215,6 +260,7 @@ function controleFrequenciaHtml(doc: ReportDocument): string {
         <thead>
           <tr>
             <th class="num">Data</th>
+            <th class="num">%</th>
             <th class="num">Faltas</th>
             <th>Docente</th>
             <th>Coordenação</th>
@@ -228,11 +274,14 @@ function controleFrequenciaHtml(doc: ReportDocument): string {
           ${rows}
           ${
             acao
-              ? `<tr><td colspan="8"><strong>Ação pedagógica:</strong> ${escapeHtml(acao)}</td></tr>`
+              ? `<tr><td colspan="9"><strong>Ação pedagógica:</strong> ${escapeHtml(acao)}</td></tr>`
               : ""
           }
           <tr>
             <td colspan="1"><strong>TOTAL</strong></td>
+            <td class="num"><strong>${escapeHtml(
+              subject.absencePct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })
+            )}%</strong></td>
             <td class="num"><strong>${escapeHtml(subject.missedLessons)}</strong></td>
             <td colspan="6"><strong>${escapeHtml(
               subject.absencePct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })
