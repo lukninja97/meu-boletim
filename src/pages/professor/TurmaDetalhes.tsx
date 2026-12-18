@@ -13,6 +13,7 @@ import WeeklySchedule, { type WeeklyScheduleBlock } from "@/components/WeeklySch
 import GradesMatrix from "@/components/GradesMatrix";
 import CriteriaAssessment from "@/components/CriteriaAssessment";
 import AttendanceCall from "@/components/AttendanceCall";
+import AttendanceOverview from "@/components/AttendanceOverview";
 import AttendanceReports from "@/components/AttendanceReports";
 import { reopenSemester } from "@/lib/semester";
 import { toast } from "@/hooks/use-toast";
@@ -417,7 +418,13 @@ const TurmaDetalhes = () => {
             </Card>
           </TabsContent>
 
-          <TabsContent value="presenca">
+          <TabsContent value="presenca" className="space-y-6">
+            <AttendanceOverview
+              classId={classInfo.id}
+              semester={shownSemester}
+              schedule={schedule}
+              students={students}
+            />
             {isActiveSemester ? (
               <AttendanceCall classId={classInfo.id} onSaved={reload} />
             ) : (
