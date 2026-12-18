@@ -164,8 +164,6 @@ const AttendanceOverview = ({ classId, semester, schedule, students }: Attendanc
     return { dates: sortedDates, byStudent: grouped, totalMissedByStudent: totals };
   }, [rows, schedule]);
 
-  const columnCount = dates.length + 2;
-
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
