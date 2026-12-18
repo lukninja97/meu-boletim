@@ -49,10 +49,13 @@ interface Enrollment {
 
 const Turmas = () => {
   const navigate = useNavigate();
-  const { home } = useRoles();
+  const { home, isCoordenador, loading: rolesLoading } = useRoles();
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [courseFilter, setCourseFilter] = useState("todos");
+  const [cityFilter, setCityFilter] = useState("todas");
+  const [yearFilter, setYearFilter] = useState("todos");
   const [formData, setFormData] = useState({
     name: "",
     year: new Date().getFullYear(),
@@ -601,7 +604,33 @@ const Turmas = () => {
     }
   };
 
-  if (loading) {
+  const courseCodeOf = (classItem: Class) =>
+    courses.find((c) => c.id === classItem.course_id)?.code || classItem.course || "";
+
+  const courseOptions = Array.from(
+    new Set(classes.map(courseCodeOf).filter((code) => code))
+  ).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const cityOptions = Array.from(
+    new Set(classes.map((c) => c.city).filter((city): city is string => Boolean(city)))
+  ).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const yearOptions = Array.from(new Set(classes.map((c) => c.year))).sort((a, b) => b - a);
+
+  const filteredClasses = classes.filter((classItem) => {
+    if (courseFilter !== "todos" && courseCodeOf(classItem) !== courseFilter) return false;
+    if (cityFilter !== "todas" && classItem.city !== cityFilter) return false;
+    if (yearFilter !== "todos" && String(classItem.year) !== yearFilter) return false;
+    return true;
+  });
+
+  const enrolledCountByClass = new Map<string, number>();
+  allEnrollments.forEach((enrollment) => {
+    enrolledCountByClass.set(
+      enrollment.class_id,
+      (enrolledCountByClass.get(enrollment.class_id) ?? 0) + 1
+    );
+  });
+
+  if (loading || rolesLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <p className="text-muted-foreground">Carregando...</p>
@@ -626,7 +655,11 @@ const Turmas = () => {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle>Turmas</CardTitle>
-              <CardDescription>Lista de todas as turmas cadastradas</CardDescription>
+              <CardDescription>
+            {filteredClasses.length === classes.length
+              ? "Lista de todas as turmas cadastradas"
+              : `${filteredClasses.length} de ${classes.length} turmas`}
+          </CardDescription>
             </div>
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger asChild>
@@ -707,7 +740,54 @@ const Turmas = () => {
               </DialogContent>
             </Dialog>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+              <div className="w-full sm:w-56">
+                <Select value={courseFilter} onValueChange={setCourseFilter}>
+                  <SelectTrigger aria-label="Filtrar por curso">
+                    <SelectValue placeholder="Curso" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos os cursos</SelectItem>
+                    {courseOptions.map((code) => (
+                      <SelectItem key={code} value={code}>
+                        {code}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="w-full sm:w-56">
+                <Select value={cityFilter} onValueChange={setCityFilter}>
+                  <SelectTrigger aria-label="Filtrar por cidade">
+                    <SelectValue placeholder="Cidade" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todas">Todas as cidades</SelectItem>
+                    {cityOptions.map((city) => (
+                      <SelectItem key={city} value={city}>
+                        {city}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="w-full sm:w-40">
+                <Select value={yearFilter} onValueChange={setYearFilter}>
+                  <SelectTrigger aria-label="Filtrar por ano">
+                    <SelectValue placeholder="Ano" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos os anos</SelectItem>
+                    {yearOptions.map((year) => (
+                      <SelectItem key={year} value={String(year)}>
+                        {year}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -722,7 +802,7 @@ const Turmas = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {classes.map((classItem) => (
+                {filteredClasses.map((classItem) => (
                   <TableRow key={classItem.id}>
                     <TableCell className="font-medium">
                       <button
@@ -767,7 +847,7 @@ const Turmas = () => {
                           <div className="flex flex-col items-start gap-1">
                             <span>{classItem.semester}º de {total || "?"}</span>
                             <div className="flex flex-wrap gap-1">
-                              {rows.length > 0 && (
+                              {rows.length > 0 && !isCoordenador && (
                                 <Button variant="outline" size="sm" onClick={() => openClose(classItem)}>
                                   <Lock className="mr-1 h-3 w-3" /> Fechar semestre
                                 </Button>
@@ -795,21 +875,33 @@ const Turmas = () => {
                               {subjects.find((s) => s.id === cs.subject_id)?.code}
                             </Badge>
                           ))}
-                        <Button variant="ghost" size="sm" onClick={() => openSubjects(classItem)}>
-                          <BookOpen className="mr-1 h-4 w-4" />
-                          Vincular
-                        </Button>
+                        {!isCoordenador && (
+                          <Button variant="ghost" size="sm" onClick={() => openSubjects(classItem)}>
+                            <BookOpen className="mr-1 h-4 w-4" />
+                            Vincular
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleOpenEnrollment(classItem)}
-                      >
-                        <Users className="mr-2 h-4 w-4" />
-                        Gerenciar
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="secondary">
+                          {enrolledCountByClass.get(classItem.id) ?? 0}{" "}
+                          {(enrolledCountByClass.get(classItem.id) ?? 0) === 1
+                            ? "aluno inscrito"
+                            : "alunos inscritos"}
+                        </Badge>
+                        {!isCoordenador && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleOpenEnrollment(classItem)}
+                          >
+                            <Users className="mr-2 h-4 w-4" />
+                            Gerenciar
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       <Button
@@ -842,6 +934,13 @@ const Turmas = () => {
                   <TableRow>
                     <TableCell colSpan={8} className="text-center text-muted-foreground">
                       Nenhuma turma cadastrada
+                    </TableCell>
+                  </TableRow>
+                )}
+                {classes.length > 0 && filteredClasses.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-center text-muted-foreground">
+                      Nenhuma turma encontrada com os filtros escolhidos
                     </TableCell>
                   </TableRow>
                 )}

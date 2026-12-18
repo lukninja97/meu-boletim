@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, Plus, Trash2, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
@@ -17,6 +18,59 @@ interface Student {
   id: string;
   full_name: string;
   email?: string;
+  courseCode?: string | null;
+  city?: string | null;
+}
+
+interface EnrollmentRow {
+  student_id: string;
+  class_id: string;
+  status: string;
+  enrollment_date: string;
+}
+
+interface ClassRow {
+  id: string;
+  year: number;
+  city: string | null;
+  course_id: string | null;
+  course: string | null;
+}
+
+interface CourseRow {
+  id: string;
+  code: string;
+}
+
+/** Curso e cidade do aluno vêm da matrícula ativa mais recente (ou da última matrícula). */
+async function loadStudentPlacements() {
+  const [{ data: enrolls }, { data: cls }, { data: crs }] = await Promise.all([
+    supabase
+      .from("enrollments")
+      .select("student_id, class_id, status, enrollment_date")
+      .order("enrollment_date", { ascending: false }),
+    supabase.from("classes").select("id, year, city, course_id, course"),
+    supabase.from("courses").select("id, code"),
+  ]);
+
+  const classById = new Map<string, ClassRow>(((cls || []) as ClassRow[]).map((c) => [c.id, c]));
+  const courseById = new Map<string, CourseRow>(((crs || []) as CourseRow[]).map((c) => [c.id, c]));
+  const ranked = ((enrolls || []) as EnrollmentRow[]).slice().sort((a, b) => {
+    const ca = classById.get(a.class_id);
+    const cb = classById.get(b.class_id);
+    const yearDiff = (cb?.year ?? 0) - (ca?.year ?? 0);
+    if (yearDiff !== 0) return yearDiff;
+    return (b.enrollment_date ?? "").localeCompare(a.enrollment_date ?? "");
+  });
+  const placement = new Map<string, { courseCode: string | null; city: string | null }>();
+  // Prefere a matrícula ativa mais recente; sem ativa, usa a mais recente.
+  [...ranked.filter((r) => r.status === "active"), ...ranked].forEach((row) => {
+    if (placement.has(row.student_id)) return;
+    const cls = classById.get(row.class_id);
+    const courseCode = cls?.course_id ? courseById.get(cls.course_id)?.code ?? cls.course ?? null : cls?.course ?? null;
+    placement.set(row.student_id, { courseCode, city: cls?.city ?? null });
+  });
+  return placement;
 }
 
 const Alunos = () => {
@@ -24,6 +78,8 @@ const Alunos = () => {
   const { home } = useRoles();
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
+  const [courseFilter, setCourseFilter] = useState("todos");
+  const [cityFilter, setCityFilter] = useState("todas");
   const [open, setOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -38,7 +94,10 @@ const Alunos = () => {
 
   const fetchStudents = async () => {
     try {
-      const { data, error } = await supabase.functions.invoke('list-students');
+      const [{ data, error }, placement] = await Promise.all([
+        supabase.functions.invoke('list-students'),
+        loadStudentPlacements(),
+      ]);
 
       if (error) {
         console.error('Error fetching students:', error);
@@ -49,7 +108,11 @@ const Alunos = () => {
         });
         setStudents([]);
       } else {
-        setStudents(data.students || []);
+        const list = ((data.students || []) as Student[]).map((student) => {
+          const spot = placement.get(student.id);
+          return { ...student, courseCode: spot?.courseCode ?? null, city: spot?.city ?? null };
+        });
+        setStudents(list);
       }
     } catch (error: any) {
       console.error('Unexpected error:', error);
@@ -186,6 +249,30 @@ const Alunos = () => {
     }
   };
 
+  const courseOptions = useMemo(
+    () =>
+      Array.from(new Set(students.map((s) => s.courseCode).filter((c): c is string => Boolean(c)))).sort(
+        (a, b) => a.localeCompare(b, "pt-BR")
+      ),
+    [students]
+  );
+  const cityOptions = useMemo(
+    () =>
+      Array.from(new Set(students.map((s) => s.city).filter((c): c is string => Boolean(c)))).sort(
+        (a, b) => a.localeCompare(b, "pt-BR")
+      ),
+    [students]
+  );
+  const filteredStudents = useMemo(
+    () =>
+      students.filter((student) => {
+        if (courseFilter !== "todos" && student.courseCode !== courseFilter) return false;
+        if (cityFilter !== "todas" && student.city !== cityFilter) return false;
+        return true;
+      }),
+    [students, courseFilter, cityFilter]
+  );
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -212,12 +299,14 @@ const Alunos = () => {
             <div>
               <CardTitle className="flex items-center gap-2">
                 Alunos
-                <Badge variant="secondary">{students.length}</Badge>
+                <Badge variant="secondary">{filteredStudents.length}</Badge>
               </CardTitle>
               <CardDescription>
-                {students.length === 1
-                  ? "1 aluno cadastrado"
-                  : `${students.length} alunos cadastrados`}
+                {filteredStudents.length === students.length
+                  ? students.length === 1
+                    ? "1 aluno cadastrado"
+                    : `${students.length} alunos cadastrados`
+                  : `${filteredStudents.length} de ${students.length} alunos`}
               </CardDescription>
             </div>
             <div className="flex gap-2">
@@ -271,20 +360,56 @@ const Alunos = () => {
             </Dialog>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+              <div className="w-full sm:w-56">
+                <Select value={courseFilter} onValueChange={setCourseFilter}>
+                  <SelectTrigger aria-label="Filtrar por curso">
+                    <SelectValue placeholder="Curso" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos os cursos</SelectItem>
+                    {courseOptions.map((code) => (
+                      <SelectItem key={code} value={code}>
+                        {code}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="w-full sm:w-56">
+                <Select value={cityFilter} onValueChange={setCityFilter}>
+                  <SelectTrigger aria-label="Filtrar por cidade">
+                    <SelectValue placeholder="Cidade" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todas">Todas as cidades</SelectItem>
+                    {cityOptions.map((city) => (
+                      <SelectItem key={city} value={city}>
+                        {city}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Nome</TableHead>
                   <TableHead>Email</TableHead>
+                  <TableHead>Curso</TableHead>
+                  <TableHead>Cidade</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {students.map((student) => (
+                {filteredStudents.map((student) => (
                   <TableRow key={student.id}>
                     <TableCell className="font-medium">{student.full_name}</TableCell>
                     <TableCell>{student.email}</TableCell>
+                    <TableCell>{student.courseCode || "—"}</TableCell>
+                    <TableCell>{student.city || "—"}</TableCell>
                     <TableCell className="text-right">
                       <Button
                         variant="ghost"
@@ -298,8 +423,15 @@ const Alunos = () => {
                 ))}
                 {students.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground">
+                    <TableCell colSpan={5} className="text-center text-muted-foreground">
                       Nenhum aluno cadastrado
+                    </TableCell>
+                  </TableRow>
+                )}
+                {students.length > 0 && filteredStudents.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center text-muted-foreground">
+                      Nenhum aluno encontrado com os filtros escolhidos
                     </TableCell>
                   </TableRow>
                 )}
