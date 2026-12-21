@@ -418,25 +418,35 @@ const TurmaDetalhes = () => {
             </Card>
           </TabsContent>
 
-          <TabsContent value="presenca" className="space-y-6">
-            <AttendanceOverview
-              classId={classInfo.id}
-              semester={shownSemester}
-              schedule={schedule}
-              students={students}
-            />
-            {isActiveSemester ? (
-              <AttendanceCall classId={classInfo.id} onSaved={reload} />
-            ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Presença do {shownSemester}º semestre</CardTitle>
-                  <CardDescription>
-                    A chamada deste semestre está arquivada. Reabra o semestre para lançar ou corrigir presenças.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            )}
+          <TabsContent value="presenca">
+            <Tabs defaultValue="geral" className="space-y-4">
+              <TabsList>
+                <TabsTrigger value="geral">Geral</TabsTrigger>
+                <TabsTrigger value="diario">Diário</TabsTrigger>
+              </TabsList>
+              <TabsContent value="geral">
+                <AttendanceOverview
+                  classId={classInfo.id}
+                  semester={shownSemester}
+                  schedule={schedule}
+                  students={students}
+                />
+              </TabsContent>
+              <TabsContent value="diario" className="space-y-6">
+                {isActiveSemester ? (
+                  <AttendanceCall classId={classInfo.id} onSaved={reload} />
+                ) : (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Presença do {shownSemester}º semestre</CardTitle>
+                      <CardDescription>
+                        A chamada deste semestre está arquivada. Reabra o semestre para lançar ou corrigir presenças.
+                      </CardDescription>
+                    </CardHeader>
+                  </Card>
+                )}
+              </TabsContent>
+            </Tabs>
           </TabsContent>
 
           <TabsContent value="relatorios">

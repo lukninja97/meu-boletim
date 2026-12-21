@@ -14,15 +14,24 @@ interface AttendanceOverviewProps {
 
 interface AttendanceRow {
   student_id: string;
-  class_subject_id: string;
+  subject_id: string;
   attendance_date: string;
   total_classes: number | null;
   missed_classes: number | null;
 }
 
-interface DayAggregate {
-  total: number;
+interface DayAttendance {
+  missedBySubject: Map<string, number>;
+  attendanceTotal: number;
+}
+
+type CellTone = "present" | "absent" | "partial" | "mixed";
+
+interface DayCell {
+  code: string;
+  tone: CellTone;
   missed: number;
+  title: string;
 }
 
 const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -45,6 +54,100 @@ const formatShortDate = (iso: string) => {
   const date = parseIso(iso);
   return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}`;
 };
+
+const toneClass: Record<CellTone, string> = {
+  present: "bg-emerald-100 text-emerald-800",
+  absent: "bg-destructive/15 text-destructive",
+  partial: "bg-amber-100 text-amber-800",
+  mixed: "bg-accent text-accent-foreground",
+};
+
+const plural = (count: number, singular: string, pluralForm: string) =>
+  count === 1 ? singular : pluralForm;
+
+/**
+ * Classifica a frequência do aluno em um dia letivo:
+ * C = presença, F = faltou o dia todo, 1a5F = falta nas 5 primeiras aulas,
+ * F1a5 = falta nas 5 últimas aulas. Outras faltas parciais aparecem como F#.
+ */
+function classifyDay(day: DayAttendance, blocks: ScheduleBlock[]): DayCell {
+  let missedTotal = 0;
+  day.missedBySubject.forEach((missed) => {
+    missedTotal += missed;
+  });
+
+  const blockTotal = blocks.reduce((sum, block) => sum + block.lessonsCount, 0);
+  const totalLessons = blockTotal || day.attendanceTotal;
+  const lessonsLabel = totalLessons > 0 ? ` de ${totalLessons} aula${totalLessons === 1 ? "" : "s"}` : "";
+
+  if (missedTotal === 0) {
+    return {
+      code: "C",
+      tone: "present",
+      missed: 0,
+      title: totalLessons > 0 ? `Presente em todas as ${totalLessons} aulas do dia` : "Presente",
+    };
+  }
+
+  if (totalLessons > 0 && missedTotal >= totalLessons) {
+    return {
+      code: "F",
+      tone: "absent",
+      missed: missedTotal,
+      title: `Faltou o dia todo (${missedTotal}${lessonsLabel})`,
+    };
+  }
+
+  let code = `F${missedTotal}`;
+  let tone: CellTone = "mixed";
+  let title = `${missedTotal} ${plural(missedTotal, "falta", "faltas")}${lessonsLabel}`;
+
+  // Só é possível localizar as faltas nas metades do dia quando o horário
+  // tem blocos configurados e todas as faltas foram alocadas neles.
+  if (blocks.length > 0 && totalLessons > 5) {
+    const remaining = new Map(day.missedBySubject);
+    const missedByBlock = blocks.map((block) => {
+      const left = remaining.get(block.subjectId) ?? 0;
+      const used = Math.min(left, block.lessonsCount);
+      remaining.set(block.subjectId, left - used);
+      return used;
+    });
+    const unallocated = Array.from(remaining.values()).reduce((sum, left) => sum + left, 0);
+
+    if (unallocated === 0) {
+      const lastHalfStart = Math.max(1, totalLessons - 4);
+      const firstHalfCapacity: number[] = [];
+      const lastHalfCapacity: number[] = [];
+      let start = 1;
+
+      blocks.forEach((block) => {
+        const end = start + block.lessonsCount - 1;
+        firstHalfCapacity.push(Math.max(0, Math.min(end, 5) - start + 1));
+        lastHalfCapacity.push(
+          Math.max(0, Math.min(end, totalLessons) - Math.max(start, lastHalfStart) + 1)
+        );
+        start = end + 1;
+      });
+
+      const fits = (capacity: number[]) =>
+        missedByBlock.every((missed, index) => missed <= capacity[index]);
+      const fitsFirst = fits(firstHalfCapacity);
+      const fitsLast = fits(lastHalfCapacity);
+
+      if (fitsFirst && !fitsLast) {
+        code = "1a5F";
+        tone = "partial";
+        title = `Falta nas 5 primeiras aulas (${missedTotal}${lessonsLabel})`;
+      } else if (fitsLast && !fitsFirst) {
+        code = "F1a5";
+        tone = "partial";
+        title = `Falta nas 5 últimas aulas (${missedTotal}${lessonsLabel})`;
+      }
+    }
+  }
+
+  return { code, tone, missed: missedTotal, title };
+}
 
 /**
  * Visão geral da frequência do semestre: uma linha por aluno e uma coluna
@@ -70,12 +173,13 @@ const AttendanceOverview = ({ classId, semester, schedule, students }: Attendanc
       try {
         const { data: links, error: linksError } = await supabase
           .from("class_subjects")
-          .select("id")
+          .select("id, subject_id")
           .eq("class_id", classId)
           .or(`semester_number.is.null,semester_number.eq.${semester}`);
         if (linksError) throw linksError;
 
-        const linkIds = (links ?? []).map((link) => link.id);
+        const subjectByLink = new Map((links ?? []).map((link) => [link.id, link.subject_id]));
+        const linkIds = Array.from(subjectByLink.keys());
         if (!linkIds.length) {
           if (!cancelled) setRows([]);
           return;
@@ -92,8 +196,18 @@ const AttendanceOverview = ({ classId, semester, schedule, students }: Attendanc
             .order("class_subject_id", { ascending: true })
             .range(from, from + PAGE_SIZE - 1);
           if (pageError) throw pageError;
-          const page = (data ?? []) as AttendanceRow[];
-          all.push(...page);
+          const page = data ?? [];
+          page.forEach((row) => {
+            const subjectId = subjectByLink.get(row.class_subject_id);
+            if (!subjectId) return;
+            all.push({
+              student_id: row.student_id,
+              subject_id: subjectId,
+              attendance_date: row.attendance_date,
+              total_classes: row.total_classes,
+              missed_classes: row.missed_classes,
+            });
+          });
           if (page.length < PAGE_SIZE) break;
         }
 
@@ -115,35 +229,46 @@ const AttendanceOverview = ({ classId, semester, schedule, students }: Attendanc
   }, [classId, semester, students, schedule]);
 
   const { dates, byStudent, totalMissedByStudent } = useMemo(() => {
-    const scheduledDows = Array.from(
-      new Set(schedule.filter((block) => block.lessonsCount > 0).map((block) => block.dayOfWeek))
-    );
+    const blocksByDay = new Map<number, ScheduleBlock[]>();
+    schedule
+      .filter((block) => block.lessonsCount > 0)
+      .forEach((block) => {
+        const list = blocksByDay.get(block.dayOfWeek) ?? [];
+        list.push(block);
+        blocksByDay.set(block.dayOfWeek, list);
+      });
+    blocksByDay.forEach((list) => list.sort((a, b) => a.orderIndex - b.orderIndex));
 
     const dateSet = new Set<string>();
     const activeWeeks = new Set<string>();
-    const grouped = new Map<string, Map<string, DayAggregate>>();
+    const grouped = new Map<string, Map<string, DayAttendance>>();
 
     rows.forEach((row) => {
-      const date = parseIso(row.attendance_date);
       dateSet.add(row.attendance_date);
-      activeWeeks.add(toIso(mondayOf(date)));
+      activeWeeks.add(toIso(mondayOf(parseIso(row.attendance_date))));
 
       let studentDays = grouped.get(row.student_id);
       if (!studentDays) {
         studentDays = new Map();
         grouped.set(row.student_id, studentDays);
       }
-      const current = studentDays.get(row.attendance_date) ?? { total: 0, missed: 0 };
-      current.total += Number(row.total_classes) || 0;
-      current.missed += Number(row.missed_classes) || 0;
-      studentDays.set(row.attendance_date, current);
+      let day = studentDays.get(row.attendance_date);
+      if (!day) {
+        day = { missedBySubject: new Map(), attendanceTotal: 0 };
+        studentDays.set(row.attendance_date, day);
+      }
+      day.missedBySubject.set(
+        row.subject_id,
+        (day.missedBySubject.get(row.subject_id) ?? 0) + (Number(row.missed_classes) || 0)
+      );
+      day.attendanceTotal += Number(row.total_classes) || 0;
     });
 
     // Dias previstos no horário nas semanas com chamada (inclusive os que
     // ficaram sem chamada na semana, como feriados ou aulas não lançadas).
     activeWeeks.forEach((mondayIso) => {
       const monday = parseIso(mondayIso);
-      scheduledDows.forEach((dow) => {
+      Array.from(blocksByDay.keys()).forEach((dow) => {
         const day = new Date(monday);
         day.setDate(monday.getDate() + (dow - 1));
         dateSet.add(toIso(day));
@@ -151,17 +276,23 @@ const AttendanceOverview = ({ classId, semester, schedule, students }: Attendanc
     });
 
     const sortedDates = Array.from(dateSet).sort();
-
+    const cellsByStudent = new Map<string, Map<string, DayCell>>();
     const totals = new Map<string, number>();
+
     grouped.forEach((studentDays, studentId) => {
-      let missed = 0;
-      studentDays.forEach((value) => {
-        missed += value.missed;
+      const cells = new Map<string, DayCell>();
+      let missedTotal = 0;
+      studentDays.forEach((day, iso) => {
+        const blocks = blocksByDay.get(parseIso(iso).getDay()) ?? [];
+        const cell = classifyDay(day, blocks);
+        cells.set(iso, cell);
+        missedTotal += cell.missed;
       });
-      totals.set(studentId, missed);
+      cellsByStudent.set(studentId, cells);
+      totals.set(studentId, missedTotal);
     });
 
-    return { dates: sortedDates, byStudent: grouped, totalMissedByStudent: totals };
+    return { dates: sortedDates, byStudent: cellsByStudent, totalMissedByStudent: totals };
   }, [rows, schedule]);
 
   return (
@@ -173,10 +304,40 @@ const AttendanceOverview = ({ classId, semester, schedule, students }: Attendanc
             Visão geral do semestre
           </CardTitle>
           <CardDescription>
-            {semester}º semestre · dias de aula conforme o horário configurado.{" "}
-            <strong>X</strong> = presente, <strong>F#</strong> = faltas no dia e{" "}
-            <strong>—</strong> = sem chamada.
+            {semester}º semestre · dias de aula conforme o horário configurado.
           </CardDescription>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <span className={`inline-flex min-w-[28px] justify-center rounded px-1.5 py-0.5 font-semibold ${toneClass.present}`}>
+                C
+              </span>
+              presença
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className={`inline-flex min-w-[28px] justify-center rounded px-1.5 py-0.5 font-semibold ${toneClass.absent}`}>
+                F
+              </span>
+              falta o dia todo
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className={`inline-flex min-w-[28px] justify-center rounded px-1.5 py-0.5 font-semibold ${toneClass.partial}`}>
+                1a5F
+              </span>
+              falta nas 5 primeiras aulas
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className={`inline-flex min-w-[28px] justify-center rounded px-1.5 py-0.5 font-semibold ${toneClass.partial}`}>
+                F1a5
+              </span>
+              falta nas 5 últimas aulas
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-flex min-w-[28px] justify-center rounded px-1.5 py-0.5 font-semibold text-muted-foreground">
+                —
+              </span>
+              sem chamada
+            </span>
+          </div>
         </div>
         {!loading && dates.length > 0 && (
           <span className="text-xs text-muted-foreground">
@@ -213,7 +374,7 @@ const AttendanceOverview = ({ classId, semester, schedule, students }: Attendanc
                   {dates.map((iso) => (
                     <TableHead
                       key={iso}
-                      className="min-w-[52px] border-l px-1 text-center text-xs font-medium text-muted-foreground"
+                      className="min-w-[60px] border-l px-1 text-center text-xs font-medium text-muted-foreground"
                     >
                       {WEEKDAY_SHORT[parseIso(iso).getDay()]}
                     </TableHead>
@@ -250,26 +411,24 @@ const AttendanceOverview = ({ classId, semester, schedule, students }: Attendanc
                         </span>
                       </TableCell>
                       {dates.map((iso) => {
-                        const day = studentDays?.get(iso);
+                        const cell = studentDays?.get(iso);
                         return (
                           <TableCell
                             key={iso}
                             className="border-l px-1 py-1.5 text-center text-xs"
                             title={
-                              day
-                                ? `${day.missed} falta(s) de ${day.total} aula(s) em ${formatShortDate(iso)}`
+                              cell
+                                ? cell.title
                                 : `Sem chamada em ${formatShortDate(iso)}`
                             }
                           >
-                            {!day ? (
+                            {!cell ? (
                               <span className="text-muted-foreground">—</span>
-                            ) : day.missed === 0 ? (
-                              <span className="inline-flex min-w-[28px] justify-center rounded bg-emerald-100 px-1.5 py-0.5 font-semibold text-emerald-800">
-                                X
-                              </span>
                             ) : (
-                              <span className="inline-flex min-w-[28px] justify-center rounded bg-destructive/15 px-1.5 py-0.5 font-semibold text-destructive">
-                                F{day.missed}
+                              <span
+                                className={`inline-flex min-w-[34px] justify-center rounded px-1.5 py-0.5 font-semibold ${toneClass[cell.tone]}`}
+                              >
+                                {cell.code}
                               </span>
                             )}
                           </TableCell>
