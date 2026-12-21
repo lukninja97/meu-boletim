@@ -67,8 +67,9 @@ const plural = (count: number, singular: string, pluralForm: string) =>
 
 /**
  * Classifica a frequência do aluno em um dia letivo:
- * C = presença, F = faltou o dia todo, 1a5F = falta nas 5 primeiras aulas,
- * F1a5 = falta nas 5 últimas aulas. Outras faltas parciais aparecem como F#.
+ * C = presença, F = faltou o dia todo; faltas nas primeiras aulas aparecem
+ * como "<qtd>F" e nas últimas aulas como "F<qtd>". Demais faltas parciais
+ * aparecem como "F<qtd>".
  */
 function classifyDay(day: DayAttendance, blocks: ScheduleBlock[]): DayCell {
   let missedTotal = 0;
@@ -135,11 +136,11 @@ function classifyDay(day: DayAttendance, blocks: ScheduleBlock[]): DayCell {
       const fitsLast = fits(lastHalfCapacity);
 
       if (fitsFirst && !fitsLast) {
-        code = "1a5F";
+        code = `${missedTotal}F`;
         tone = "partial";
         title = `Falta nas 5 primeiras aulas (${missedTotal}${lessonsLabel})`;
       } else if (fitsLast && !fitsFirst) {
-        code = "F1a5";
+        code = `F${missedTotal}`;
         tone = "partial";
         title = `Falta nas 5 últimas aulas (${missedTotal}${lessonsLabel})`;
       }
@@ -321,15 +322,15 @@ const AttendanceOverview = ({ classId, semester, schedule, students }: Attendanc
             </span>
             <span className="inline-flex items-center gap-1">
               <span className={`inline-flex min-w-[28px] justify-center rounded px-1.5 py-0.5 font-semibold ${toneClass.partial}`}>
-                1a5F
+                nF
               </span>
-              falta nas 5 primeiras aulas
+              n faltas nas 5 primeiras aulas
             </span>
             <span className="inline-flex items-center gap-1">
               <span className={`inline-flex min-w-[28px] justify-center rounded px-1.5 py-0.5 font-semibold ${toneClass.partial}`}>
-                F1a5
+                Fn
               </span>
-              falta nas 5 últimas aulas
+              n faltas nas 5 últimas aulas
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="inline-flex min-w-[28px] justify-center rounded px-1.5 py-0.5 font-semibold text-muted-foreground">
